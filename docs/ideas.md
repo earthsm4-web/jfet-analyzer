@@ -157,5 +157,9 @@ Python CLI + matplotlib, pytest, เอกสาร CLO3) แล้วให้ 
 - **Owner chose (b): CLI accepts mA/kOhm/V; one conversion boundary converts to SI
   (A/V/ohm) for all calculation; display converts back (mA).**
   Consequence: no mixed-unit arithmetic inside the model/solver.
-  Still pending: numeric tolerance, invalid-input behaviour.
+
+**Owner decision 4 — numeric tolerance (2026-12-15)**
+- **Owner chose (a): absolute `1e-9 A` on both residual and cross-check delta.**
+  Consequence: pass/fail is one testable number, independent of operating-point size.
+  Still pending: invalid-input / model-limit behaviour.
 
