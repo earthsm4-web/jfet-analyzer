@@ -175,3 +175,9 @@ Python CLI + matplotlib, pytest, เอกสาร CLO3) แล้วให้ 
 - Remaining step: owner approval of the short design doc
   (`docs/superpowers/specs/2026-12-15-jfet-analyzer-design.md`). No application code before that.
 
+**Owner decision 7 — divergence gate (2026-12-15)**
+- Short design was approved by owner (reply "1").
+- **Owner chose (a): keep `--json` output and the marginal-saturation warning as
+  documented extensions** (already in `docs/design.md` §4.4 / D13 and covered by tests),
+  rather than removing them to match the short design exactly.
+
