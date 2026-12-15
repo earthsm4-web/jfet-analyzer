@@ -1,7 +1,7 @@
 # Lab 5 — N-channel JFET Analyzer · Requirements & Design
 
 > เอกสาร CLO3 ของ ENG29 2121 Lab 05 · โครงงานใหม่แยกจาก BJT Simulator โดยสิ้นเชิง
-> อ้างอิงความคิดและผลรีวิวใน `docs/ideas.md` (§2.1 U1–U9, S1–S8, D1–D8) และตรงกับโค้ดจริงใน `src/`
+> อ้างอิงความคิดและผลรีวิวใน `docs/ideas.md` (§2.1 U1–U9, §2.2 decisions 1–7) และตรงกับโค้ดจริงใน `src/`
 
 ---
 
@@ -36,6 +36,15 @@ dependency นอกเหนือ `matplotlib` + `pytest`
 | L6 | ไม่มี breakdown / gate current สูง | นอกขอบเขต |
 | L7 | `V_P < 0` (`V_GS(off)`) | ห้ามป้อนค่าขนาดบวก |
 
+### 2.1 Out-of-Scope (explicit — นอกขอบเขต Lab นี้โดยชัดแจ้ง)
+
+- AC analysis / small-signal / Bode / transient / noise — **DC เท่านั้น**
+- MOSFET และอุปกรณ์อื่น (P-channel JFET, BJT, multi-stage) — **N-channel JFET 1 ตัว**
+- Web UI / Flask / GUI framework / interactive plot / Playwright
+- SPICE / ngspice simulation — โปรแกรมนี้คำนวณด้วยสูตร Shockley ใน Python เท่านั้น
+- Ohmic/Triode model, temperature dependence, Early effect (`λ`), gate current, breakdown
+- Datasheet parsing / curve fitting, parameter sweep / optimizer / auto-design
+
 ---
 
 ## 3. Requirements
@@ -61,6 +70,7 @@ dependency นอกเหนือ `matplotlib` + `pytest`
 | NFR-03 | โครงสร้าง/อ่านง่าย | แยก 5 โมดูลตามหน้าที่; ทุกฟังก์ชันคำนวณมี type hints + docstring ระบุหน่วย | – |
 | NFR-04 | ประสิทธิภาพ/ขนาด | CLI จบภายใน 5 s; ไฟล์ PNG > 0 B และเปิดได้ | s, B |
 | NFR-05 | ตรวจสอบได้ | ทุก AC มี test หรือหลักฐานรันจริง; `docs/validation.md` มี Observed จากรันจริง | – |
+| NFR-06 | ห้ามรายงานผลปลอม (no false results) | อินพุตไม่ถูกต้อง → exit 2 ไม่มีผลลัพธ์; ผลนอกขอบเขตแบบจำลอง (ohmic) → ค่าแสดงพร้อม `model_valid = False` + WARNING + exit 3 เท่านั้น (ดู §4.4) | – |
 
 ---
 
@@ -79,6 +89,11 @@ dependency นอกเหนือ `matplotlib` + `pytest`
 | `--vgs-V` | `vgs_v` | float | V | `(-inf, 0]` | ไม่มี | `> 0` → `ModelLimitError` |
 | `--json` | `json` | bool | – | – | `False` | – |
 | `--save-plot` | `save_plot` | bool | – | – | `False` | – |
+
+**Invalid / out-of-range cases (ปฏิเสธด้วย exit 2 พร้อมข้อความ ไม่มี traceback):**
+`IDSS ≤ 0` หรือ `> 100 mA` · `VP ≥ 0` (N-channel ต้อง `VP < 0`) หรืออยู่นอก `[−20, −0.1] V` ·
+`VDD` นอก `[1, 30] V` · `RD` นอก `[0, 100] kΩ` · `RS ≤ 0` หรือ `> 100 kΩ` ·
+`curve_points` นอก `[11, 1001]` · `VGS > 0` (ขอนอกแบบจำลอง) · ค่า NaN/inf/ไม่ใช่ตัวเลข
 
 ### 4.2 ขอบเขตการแปลงหน่วย (เกิดที่นี่ที่เดียว)
 
@@ -264,6 +279,7 @@ Exit code: `0` สำเร็จ, `2` อินพุตไม่ผ่าน (
 
 ## 9. Approval
 
-- [x] Design reviewed and approved by me
+- [ ] Design reviewed and approved by me
+  *(รอเจ้าของโปรเจกต์ยืนยันหลังรีวิวเอกสารฉบับปรับโครงสร้างนี้ — เวอร์ชันก่อนหน้านี้เคยอนุมัติแล้ว การแก้รอบนี้เป็นการจัดโครงสร้าง/เติมจุดที่ขาดเท่านั้น ไม่เปลี่ยน decisions)*
 - เหตุผลเชิงโครงสร้าง: แยก validation ออกจาก model และ solver เพื่อให้ทดสอบแต่ละชั้นได้
   และให้กราฟใช้ข้อมูลชุดเดียวกับผลคำนวณ (ไม่คำนวณซ้ำด้วยสูตรอื่น)
