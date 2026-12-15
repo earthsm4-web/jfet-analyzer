@@ -142,8 +142,11 @@ Python CLI + matplotlib, pytest, เอกสาร CLO3) แล้วให้ 
 - Ohmic-region model, temperature dependence, `lambda`/Early effect, gate current, breakdown.
 - Datasheet parsing / curve fitting; P-channel, multi-device, AC/transient; web/GUI/ngspice.
 
-**One question for the owner (pending — no design approved yet)**
+**Owner decision 1 — parameter source (2026-12-15)**
 - Where do `IDSS` and `VP` come from: (a) fixed lab defaults (8 mA, -4 V),
   (b) user-entered at run time with those as declared defaults, or
-  (c) a named datasheet device? Reviewer recommendation: (b) — testable, no parsing scope.
+  (c) a named datasheet device? **Owner chose (b).**
+  Consequence: parameters are run-time inputs with declared defaults; no datasheet
+  parsing in scope. Still pending: units/conversion point, numeric tolerance,
+  invalid-input behaviour, and deliverable shape.
 
