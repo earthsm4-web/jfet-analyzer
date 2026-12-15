@@ -32,18 +32,26 @@ PLOT_DPI = 150
 """Raster resolution of the saved PNG in dots per inch (dpi)."""
 
 
-def _marker_points(params: JfetParams) -> list[tuple[float, float, str]]:
-    """Return the three highlighted bias points as ``(vgs_v, id_ma, label)``.
+def _marker_points(
+    params: JfetParams,
+) -> list[tuple[float, float, str, tuple[int, int]]]:
+    """Return the highlighted bias points.
 
-    The points are fixed by the model, not chosen by hand:
-    pinch-off ``(V_P, 0)``, maximum current ``(0, I_DSS)`` and the
-    midpoint ``(V_P/2, I_DSS/4)``.
+    Each entry is ``(vgs_v, id_ma, label, annotation_offset_points)``. The
+    points are fixed by the model, not chosen by hand: pinch-off
+    ``(V_P, 0)``, maximum current ``(0, I_DSS)`` and the midpoint
+    ``(V_P/2, I_DSS/4)``.
     """
     midpoint_v = 0.5 * params.vp_v
     return [
-        (params.vp_v, 0.0, "V_GS = V_P (cutoff)"),
-        (0.0, a_to_ma(params.idss_a), "V_GS = 0 (I_DSS)"),
-        (midpoint_v, a_to_ma(shockley_id(midpoint_v, params)), "V_GS = V_P/2"),
+        (params.vp_v, 0.0, "V_GS = V_P (cutoff)", (10, 12)),
+        (0.0, a_to_ma(params.idss_a), "V_GS = 0 (I_DSS)", (-118, -16)),
+        (
+            midpoint_v,
+            a_to_ma(shockley_id(midpoint_v, params)),
+            "V_GS = V_P/2",
+            (14, -22),
+        ),
     ]
 
 
@@ -68,7 +76,7 @@ def build_transfer_figure(params: JfetParams, points: int = 101) -> Figure:
     figure, axes = plt.subplots(figsize=(7.4, 4.8))
     axes.plot(vgs_v, id_ma, color=CURVE_COLOR, linewidth=2.2, label="Shockley transfer curve")
 
-    for vgs_marker_v, id_marker_ma, label in _marker_points(params):
+    for vgs_marker_v, id_marker_ma, label, offset in _marker_points(params):
         axes.plot(
             [vgs_marker_v],
             [id_marker_ma],
@@ -81,7 +89,7 @@ def build_transfer_figure(params: JfetParams, points: int = 101) -> Figure:
         axes.annotate(
             f"({vgs_marker_v:.3f} V, {id_marker_ma:.3f} mA)",
             xy=(vgs_marker_v, id_marker_ma),
-            xytext=(8, 8),
+            xytext=offset,
             textcoords="offset points",
             fontsize=8,
             color=MARKER_COLOR,
