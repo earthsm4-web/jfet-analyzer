@@ -137,6 +137,39 @@ vp_v, vdd_v, vgs_v                  [V]   ใช้ตรง ไม่แปล�
 
 ## 5. System / Signal / Data Flow
 
+### 5.0 Data Flow ภาพรวม และขอบเขตโมดูล (Module Boundaries)
+
+ภาพนี้เป็นมุมมองระดับระบบก่อนลงรายละเอียดโค้ดใน §5.1 — ขอบเขตแต่ละกล่องคือ
+หน้าที่ที่แยกจากกัน (รายละเอียดฟังก์ชัน/ตัวแปรอยู่ใน §4 และ §5.3)
+
+```mermaid
+flowchart LR
+    IN["User Inputs<br/>CLI flags + ค่าเริ่มต้นที่ประกาศ<br/>idss_ma, vp_v, vdd_v,<br/>rd_kohm, rs_kohm, curve_points, vgs_v"]
+    VAL["Input Validation + Units<br/>units: mA/kOhm → SI (A, V, Ω)<br/>ranges / VP &lt; 0 / RS &gt; 0<br/>cutoff + model-limit ตรวจใน shockley_id"]
+    TM["Transfer Model<br/>jfet_model<br/>shockley_id, transfer_curve<br/>cutoff: VGS ≤ VP → 0<br/>VGS &gt; 0 → ModelLimitError"]
+    SS["Self-Bias Solver<br/>self_bias.solve_q_point<br/>bisection + quadratic cross-check<br/>region / marginal warning"]
+    R["Results<br/>Table: รายงานข้อความ CLI<br/>Plot: PNG (transfer + load line + Q)<br/>Status: region, model_valid, exit 0/2/3<br/>Warning: ข้อความ + ค่าที่ผิดเงื่อนไข"]
+    SV["Student Verification<br/>pytest + คำนวณมือเทียบผล<br/>docs/validation.md (V1–V4)"]
+
+    IN --> VAL --> TM --> SS --> R --> SV
+    VAL -->|"ไม่ถูกต้อง → exit 2"| R
+    SS -->|"ohmic → WARNING + exit 3"| R
+    SV -.->|"พบความไม่ตรงกัน → แก้โมเดล/อินพุต (ห้ามแก้ test ให้ผ่าน)"| VAL
+```
+
+| องค์ประกอบ | โมดูลหลัก | หน้าที่ (responsibility) | ขอบเขต (รับเข้า → ส่งออก) |
+|------------|-----------|--------------------------|----------------------------|
+| User Inputs | `cli.py` (flags) | รับค่าจากผู้ใช้ + ใช้ค่าเริ่มต้นที่ประกาศใน §4.1 | flags → ตัวแปร `Namespace` (§4.1) |
+| Input Validation + Units | `units.py`, `jfet_model.validate_*`, `self_bias._validate_circuit` | แปลงหน่วยที่ขอบเดียวก่อนคำนวณ + ตรวจช่วง/ชนิด/`VP < 0`/`RS > 0` | mA/kΩ/V → SI (A/V/Ω); ผิด → `InvalidParameterError` |
+| Transfer Model | `jfet_model.py` | Shockley `ID(VGS)`, cutoff, model-limit, ชุด Transfer Curve | `JfetParams` → `id_a` / `(vgs_v, id_a)[]` |
+| Self-Bias Solver | `self_bias.py` | หา Q-point (bisection + cross-check), ตรวจ region, marginal warning | `SelfBiasCircuit` → `QPoint` (§4.3) |
+| Results | `cli.py`, `plots.py`/`transfer_plot.py` | แสดงตาราง/ข้อความ, กราฟ PNG, สถานะ + Warning + exit code — ไม่คำนวณซ้ำ | `QPoint` + curve → stdout/JSON/PNG/exit |
+| Student Verification | `tests/`, `docs/validation.md` | เทียบผลโปรแกรมกับการคำนวณมือและเกณฑ์ §7/§8 — อ่านอย่างเดียว ไม่แก้ผล | ผลรันจริง → หลักฐาน Pass/Fail |
+
+กฎขอบเขต: (1) การแปลงหน่วยเกิดเฉพาะที่ Input Validation — โมดูลคำนวณข้างในใช้ SI เท่านั้น
+(2) Results วาด/พิมพ์จากข้อมูลชุดเดียวกับที่คำนวณ (ห้ามคำนวณสูตรซ้ำในชั้นแสดงผล)
+(3) Student Verification ไม่แก้โค้ดหรือ test ให้ผ่าน — ถ้าไม่ตรง ให้แก้โมเดล/อินพุตแล้วรันใหม่
+
 ### 5.1 Data Flow (module boundaries + ชื่อตัวแปรตามสัญญา)
 
 ```mermaid
