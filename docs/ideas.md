@@ -147,6 +147,10 @@ Python CLI + matplotlib, pytest, เอกสาร CLO3) แล้วให้ 
   (b) user-entered at run time with those as declared defaults, or
   (c) a named datasheet device? **Owner chose (b).**
   Consequence: parameters are run-time inputs with declared defaults; no datasheet
-  parsing in scope. Still pending: units/conversion point, numeric tolerance,
-  invalid-input behaviour, and deliverable shape.
+  parsing in scope.
+
+**Owner decision 2 — deliverable shape (2026-12-15)**
+- **Owner chose (b): CLI text output + one matplotlib PNG transfer plot.**
+  Consequence: notebook and JSON output are out of scope for this lab.
+  Still pending: units/conversion point, numeric tolerance, invalid-input behaviour.
 
