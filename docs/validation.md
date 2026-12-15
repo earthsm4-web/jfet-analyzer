@@ -10,8 +10,8 @@
 .\.venv\Scripts\python src\cli.py --idss-mA 8 --vp-V -4 --vdd-V 15 --rd-kohm 2 --rs-kohm 1 --save-plot
 ```
 
-ผลรวมของชุดทดสอบ: **69 passed** (`tests/test_units.py`, `test_jfet_model.py`, `test_self_bias.py`,
-`test_plots.py`, `test_cli.py`, `test_transfer_plot.py`, `test_run_transfer.py`)
+ผลรวมของชุดทดสอบ: **75 passed** (`tests/test_units.py`, `test_jfet_model.py`, `test_self_bias.py`,
+`test_plots.py`, `test_cli.py`, `test_transfer_plot.py`, `test_run_transfer.py`, `test_run_self_bias.py`)
 
 ## 2. ตารางผลตรวจ J1–J6
 
@@ -60,7 +60,7 @@ I_D = I_DSS · (1 − V_GS / V_P)²
 
 | หลักฐาน | ที่อยู่ |
 |----------|---------|
-| ชุดทดสอบ | `tests/` (69 tests) |
+| ชุดทดสอบ | `tests/` (75 tests) |
 | กราฟจากข้อมูลจริง | `outputs/transfer_curve.png`, `outputs/transfer_model.png` |
 | คำสั่งที่ใช้สร้าง Observed | §1 ด้านบน (รันซ้ำได้ทุกค่า) |
 
@@ -88,3 +88,21 @@ I_D = I_DSS · (1 − V_GS / V_P)²
 `(V_P/2, I_DSS/4)` ตามลำดับ
 
 การคำนวณมือสำหรับ T2: `I_D = 8 mA · (1 − (−1)/(−4))² = 8 mA · 0.75² = 4.500 mA`
+
+## 7. Self-Bias Solver demo (S1–S3)
+
+> สคริปต์ `scripts/run_self_bias.py` โหมด showcase: วงจร J4 เดิม เปลี่ยนเฉพาะ `V_DD`
+> Observed ทุกบรรทัดคัดลอกจากการรันจริง (exit ของสคริปต์เดโม = 0 เมื่อคำนวณครบ;
+> สัญญา exit 0/2/3 สำหรับตัดสินผลอยู่ที่ `src/cli.py` ตามเดิม)
+
+| Case | เงื่อนไข | Observed (รันจริง) | ผล |
+|------|----------|--------------------|-----|
+| S1 Normal | `V_DD = 15.000 V` | `Region saturation`, `ModelValid TRUE`, `Margin 7.000 V`, `I_DQ 2.000 mA`, `V_DSQ 9.000 V`, ไม่มี WARNING | **PASS** |
+| S2 Marginal | `V_DD = 8.300 V` | `Region saturation`, `ModelValid TRUE`, `Margin 0.300 V`, `V_DSQ 2.300 V`, `WARNING: marginal saturation - V_DS margin above V_GS - V_P is only 0.300 V (threshold 0.500 V); ...` | **PASS** |
+| S3 Ohmic | `V_DD = 6.000 V` | `Region ohmic`, `ModelValid FALSE (model limit)`, `Margin -2.000 V`, `V_DSQ 0.000 V`, `WARNING: V_DS (0.000 V) < V_GS - V_P (2.000 V); ...` | **PASS** |
+
+การคำนวณมือสำหรับ S2: `V_DS = V_DD − I_D(R_D+R_S) = 8.3 − 2 mA × 3 kΩ = 2.300 V`;
+margin `= 2.300 − (−2 − (−4)) = 0.300 V` ซึ่งน้อยกว่า threshold `0.500 V` (D13) จึงเตือนแต่ยัง saturation
+
+กราฟ `outputs/self_bias.png` (66,303 bytes จากการรันจริงด้วย `--single --save-plot`)
+วาด Transfer + เส้น Self-Bias + จุด Q จาก `src/plots.py` เดิม ไม่ได้สร้างกราฟใหม่

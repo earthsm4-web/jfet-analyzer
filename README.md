@@ -124,13 +124,33 @@ Plot saved   : outputs\transfer_model.png
 marker คือจุดที่โมเดลกำหนด: `(V_P, 0)`, `(0, I_DSS)`, `(V_P/2, I_DSS/4)`
 Exit code: `0` สำเร็จ, `2` อินพุตไม่ผ่าน
 
+## สคริปต์เดโม Self-Bias Solver
+
+```powershell
+.\.venv\Scripts\python scripts\run_self_bias.py            # showcase 3 เคส
+.\.venv\Scripts\python scripts\run_self_bias.py --single --vdd-V 12 --save-plot
+```
+
+โหมด showcase ใช้วงจร J4 เดิม (`I_DSS = 8 mA`, `V_P = −4 V`, `R_D = 2 kΩ`, `R_S = 1 kΩ`)
+เปลี่ยนเฉพาะ `V_DD` เพื่อแสดง 3 สถานะ:
+
+| เคส | `V_DD` | Region | ผลที่เห็น |
+|-----|--------|--------|-----------|
+| Normal (J4) | 15 V | `saturation` | `I_DQ 2.000 mA`, `V_DSQ 9.000 V`, margin `7.000 V`, ไม่มี warning |
+| Marginal | 8.3 V | `saturation` | `V_DSQ 2.300 V`, margin `0.300 V` → WARNING บอกว่าใกล้ขอบ ohmic |
+| Ohmic (J5) | 6 V | `ohmic` | `V_DSQ 0.000 V`, `model_valid=False` → WARNING + ข้อความระบุว่าโมเดลไม่ครอบคลุม |
+
+- `--single` รันวงจรเดียวจาก flags (ค่าเริ่มต้นเดียวกับ CLI ในตารางด้านบน)
+- `--save-plot` บันทึกกราฟ (Transfer + load line + Q marker) ไป `--out` (เริ่มต้น `outputs/self_bias.png`)
+- Exit code ของสคริปต์เดโม: `0` = คำนวณครบทุกเคส (warning ยังแสดงใน output), `2` = อินพุตไม่ถูกต้อง — สัญญา exit `0/2/3` ที่ใช้ตัดสินผลยังอยู่ที่ `src/cli.py` เหมือนเดิม
+
 ## การทดสอบ
 
 ```powershell
 .\.venv\Scripts\python -m pytest -q
 ```
 
-ผลจริงล่าสุด: **69 passed** (units, model, solver, plot, CLI, transfer-only)
+ผลจริงล่าสุด: **75 passed** (units, model, solver, plot, CLI, transfer-only, self-bias demo)
 
 ## โครงสร้าง
 
@@ -142,10 +162,11 @@ src/plots.py          transfer curve + load line + Q marker (PNG)
 src/transfer_plot.py  Transfer-only plot (ไม่มี Q-point/load line)
 src/cli.py            CLI, JSON, exit codes
 scripts/run_transfer.py  เดโม Transfer Model: พิมพ์ค่าพร้อมหน่วย + บันทึกกราฟ
+scripts/run_self_bias.py เดโม Self-Bias: showcase Normal/Marginal/Ohmic + warning
 tests/                pytest ตาม Acceptance Criteria
 docs/ideas.md         ไอเดียก่อนใช้ AI + ผล review
 docs/design.md        requirements, I/O contract, architecture
-docs/validation.md    ผลตรวจ J1–J6 และ T1–T3 จากรันจริง
+docs/validation.md    ผลตรวจ J1–J6, T1–T3 และ S1–S3 จากรันจริง
 outputs/              กราฟที่สร้างจากการรันจริง
 ```
 

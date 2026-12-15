@@ -105,7 +105,7 @@ vp_v, vdd_v, vgs_v                  [V]   ใช้ตรง ไม่แปล�
 | `model_valid` | bool | – | `region == "saturation"` |
 | `residual_a` | float | A | `id_q_a − shockley_id(vgs_q_v)` |
 | `cross_check_delta_a` | float | A | `min(abs(id_q_a − root))` จาก closed-form; `NaN` เมื่อไม่พบ valid root |
-| `warnings` | tuple[str, …] | – | ข้อความเตือน (ohmic / cross-check ไม่พร้อม) |
+| `warnings` | tuple[str, …] | – | ข้อความเตือน (ohmic / marginal saturation / cross-check ไม่พร้อม) |
 
 ### 4.4 Output — CLI / JSON / exit code
 
@@ -173,6 +173,7 @@ flowchart LR
 | `plots.py` | `plot_transfer` | เดียวกัน + `out_path` | `Path` ของ PNG |
 | `transfer_plot.py` | `build_transfer_figure` | `JfetParams`, `curve_points` | `Figure` (Transfer-only, ไม่มี Q-point) |
 | `transfer_plot.py` | `plot_transfer_curve` | `JfetParams`, `out_path`, `curve_points` | `Path` ของ PNG |
+| `scripts/run_self_bias.py` | `main` | `argv` (`--single`, `--idss-mA`, `--vp-V`, `--vdd-V`, `--rd-kohm`, `--rs-kohm`, `--save-plot`, `--out`) | exit code (0/2) + stdout/stderr; โหมด showcase รัน Normal/Marginal/Ohmic |
 | `scripts/run_transfer.py` | `main` | `argv` (`--idss-mA`, `--vp-V`, `--curve-points`, `--vgs-V`, `--out`) | exit code (0/2) + stdout/stderr |
 | `cli.py` | `main` | `argv` | exit code (0/2/3) + stdout/stderr |
 
@@ -219,6 +220,7 @@ Exit code: `0` สำเร็จ, `2` อินพุตไม่ผ่าน (
 | D10 | ช่วง Bisection | (a) `[0, idss_a]` (b) `[0, vdd_v/(rd_ohm+rs_ohm)]` | **(a)** | จำกัดด้วยฟิสิกส์ของอุปกรณ์ และ sign change มีการรับประกันเมื่อใช้ cutoff-aware objective; แลกกับต้องตรวจ sign change ก่อนเริ่ม |
 | D11 | กราฟ | (a) interactive/HTML (b) PNG จาก matplotlib | **(b)** | ไฟล์เดียวตรวจย้อนหลังได้ ไม่ต้องมี runtime; แลกกับดูละเอียดแบบ interactive ไม่ได้ |
 | D12 | `R_S ≤ 0` | (a) รองรับกรณีพิเศษ (b) ปฏิเสธ | **(b)** | Self-Bias ไม่มี `R_S` ไม่มีความหมาย; แลกกับอินพุตบางค่าที่ผู้ใช้อาจอยากลองถูกปฏิเสธ |
+| D13 | Warning ใกล้ขอบ saturation | (a) ไม่มี (เงียบถ้ายัง saturation) (b) marginal warning เมื่อ margin < 0.5 V | **(b)** | margin = `V_DS − (V_GS−V_P)`; ต่ำกว่า 0.5 V ยังถือว่า saturation (`model_valid=True`, exit ใน CLI ไม่เปลี่ยน) แต่เตือนเพราะเปลี่ยน `V_DD`/R เล็กน้อยจะหลุดไป ohmic; threshold ประกาศเป็นค่าคงที่ชื่อ `MARGINAL_SATURATION_MARGIN_V` ไม่ใช่ค่าลับ |
 
 ---
 
