@@ -77,14 +77,14 @@ class QPoint:
 def _validate_circuit(vdd_v: float, rd_ohm: float, rs_ohm: float) -> None:
     for name, value in (("V_DD", vdd_v), ("R_D", rd_ohm), ("R_S", rs_ohm)):
         if not isinstance(value, (int, float)) or not math.isfinite(value):
-            raise InvalidParameterError(f"{name} ต้องเป็นตัวเลข finite (ได้ {value!r})")
+            raise InvalidParameterError(f"{name} must be a finite number (got {value!r})")
     if vdd_v <= 0.0:
-        raise InvalidParameterError(f"V_DD ต้องมากกว่า 0 V (ได้ {vdd_v:.3f} V)")
+        raise InvalidParameterError(f"V_DD must be greater than 0 V (got {vdd_v:.3f} V)")
     if rd_ohm < 0.0:
-        raise InvalidParameterError(f"R_D ต้องไม่ติดลบ (ได้ {rd_ohm:.3f} ohm)")
+        raise InvalidParameterError(f"R_D must not be negative (got {rd_ohm:.3f} ohm)")
     if rs_ohm <= 0.0:
         raise InvalidParameterError(
-            f"R_S ต้องมากกว่า 0 ohm; Self-Bias ต้องมี R_S (ได้ {rs_ohm:.3f} ohm)"
+            f"R_S must be greater than 0 ohm; self-bias needs R_S (got {rs_ohm:.3f} ohm)"
         )
 
 
@@ -94,7 +94,7 @@ def _bisect(objective, lo: float, hi: float, iterations: int) -> float:
     f_hi = objective(hi)
     if not f_lo < 0.0 < f_hi:
         raise InvalidParameterError(
-            f"ไม่พบ sign change ในช่วงค้นหา [{lo:.6g}, {hi:.6g}] A "
+            f"no sign change in bracket [{lo:.6g}, {hi:.6g}] A "
             f"(f(lo)={f_lo:.6g}, f(hi)={f_hi:.6g})"
         )
     for _ in range(iterations):
@@ -144,10 +144,10 @@ def solve_q_point(circuit: SelfBiasCircuit, iterations: int = DEFAULT_ITERATIONS
             when the bracket has no sign change.
     """
     if isinstance(iterations, bool) or not isinstance(iterations, int):
-        raise InvalidParameterError(f"iterations ต้องเป็นจำนวนเต็ม (ได้ {iterations!r})")
+        raise InvalidParameterError(f"iterations must be an integer (got {iterations!r})")
     if iterations < MIN_ITERATIONS:
         raise InvalidParameterError(
-            f"iterations ต้องไม่น้อยกว่า {MIN_ITERATIONS} (ได้ {iterations})"
+            f"iterations must be at least {MIN_ITERATIONS} (got {iterations})"
         )
 
     jfet = circuit.jfet
@@ -171,8 +171,7 @@ def solve_q_point(circuit: SelfBiasCircuit, iterations: int = DEFAULT_ITERATIONS
     else:
         cross_check_delta_a = math.nan
         warnings.append(
-            "WARNING: closed-form cross-check หา valid root ไม่ได้; "
-            "ใช้ผลจาก bisection เท่านั้น"
+            "WARNING: closed-form cross-check found no valid root; bisection result only"
         )
 
     vds_required_v = vgs_q_v - jfet.vp_v
@@ -184,7 +183,7 @@ def solve_q_point(circuit: SelfBiasCircuit, iterations: int = DEFAULT_ITERATIONS
         region = REGION_OHMIC
         warnings.append(
             f"WARNING: V_DS ({vds_q_v:.3f} V) < V_GS - V_P ({vds_required_v:.3f} V); "
-            "JFET อยู่ในย่าน ohmic ซึ่งแบบจำลอง Shockley ใน Lab นี้ไม่ครอบคลุม"
+            "the JFET is in the ohmic region, which the Shockley model in this lab does not cover"
         )
 
     return QPoint(

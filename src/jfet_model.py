@@ -65,17 +65,17 @@ def validate_jfet(idss_a: float, vp_v: float) -> None:
         InvalidParameterError: if a value is non-finite or out of range.
     """
     if not isinstance(idss_a, (int, float)) or not math.isfinite(idss_a):
-        raise InvalidParameterError(f"I_DSS ต้องเป็นตัวเลข finite (ได้ {idss_a!r})")
+        raise InvalidParameterError(f"I_DSS must be a finite number (got {idss_a!r})")
     if not isinstance(vp_v, (int, float)) or not math.isfinite(vp_v):
-        raise InvalidParameterError(f"V_P ต้องเป็นตัวเลข finite (ได้ {vp_v!r})")
+        raise InvalidParameterError(f"V_P must be a finite number (got {vp_v!r})")
     if not MIN_IDSS_A < idss_a <= MAX_IDSS_A:
         raise InvalidParameterError(
-            f"I_DSS ต้องอยู่ในช่วง (0, {MAX_IDSS_A * 1e3:.0f}] mA (ได้ {idss_a * 1e3:.3f} mA)"
+            f"I_DSS must be in (0, {MAX_IDSS_A * 1e3:.0f}] mA (got {idss_a * 1e3:.3f} mA)"
         )
     if not MIN_VP_V <= vp_v <= MAX_VP_V:
         raise InvalidParameterError(
-            f"V_P ต้องติดลบและอยู่ในช่วง [{MIN_VP_V:.0f}, {MAX_VP_V:.1f}] V "
-            f"(ได้ {vp_v:.3f} V); ใช้สัญลักษณ์ V_GS(off) ไม่ใช่ค่าขนาดบวก"
+            f"V_P must be negative and within [{MIN_VP_V:.0f}, {MAX_VP_V:.1f}] V "
+            f"(got {vp_v:.3f} V); use the V_GS(off) sign convention, not the positive magnitude"
         )
 
 
@@ -94,11 +94,11 @@ def shockley_id(vgs_v: float, params: JfetParams) -> float:
         ModelLimitError: if ``vgs_v`` is positive (forward gate bias).
     """
     if not isinstance(vgs_v, (int, float)) or not math.isfinite(vgs_v):
-        raise InvalidParameterError(f"V_GS ต้องเป็นตัวเลข finite (ได้ {vgs_v!r})")
+        raise InvalidParameterError(f"V_GS must be a finite number (got {vgs_v!r})")
     if vgs_v > 0.0:
         raise ModelLimitError(
-            f"V_GS = {vgs_v:.3f} V มากกว่า 0 V อยู่นอกขอบเขตแบบจำลอง Shockley "
-            "สำหรับ N-channel JFET ใน Lab นี้"
+            f"V_GS = {vgs_v:.3f} V is above 0 V; outside the Shockley model range "
+            "for an N-channel JFET in this lab"
         )
     if vgs_v <= params.vp_v:
         return 0.0
@@ -119,10 +119,10 @@ def transfer_curve(params: JfetParams, points: int = 101) -> list[tuple[float, f
         InvalidParameterError: if ``points`` is outside [11, 1001].
     """
     if isinstance(points, bool) or not isinstance(points, int):
-        raise InvalidParameterError(f"points ต้องเป็นจำนวนเต็ม (ได้ {points!r})")
+        raise InvalidParameterError(f"points must be an integer (got {points!r})")
     if not MIN_CURVE_POINTS <= points <= MAX_CURVE_POINTS:
         raise InvalidParameterError(
-            f"points ต้องอยู่ในช่วง [{MIN_CURVE_POINTS}, {MAX_CURVE_POINTS}] (ได้ {points})"
+            f"points must be within [{MIN_CURVE_POINTS}, {MAX_CURVE_POINTS}] (got {points})"
         )
 
     span_v = 0.0 - params.vp_v
