@@ -229,3 +229,36 @@ git push -u origin main
 
 > หมายเหตุ: repo บน GitHub ต้องสร้างแบบ **empty repository** (ไม่ต้องติ๊ก README/.gitignore
 > อัตโนมัติ) เพื่อไม่ให้มี commit คนละสายกับ local · โปรเจกต์เดี่ยวไม่จำเป็นต้องเปิด PR
+
+### ขั้นตอนส่ง Moodle หลัง push
+
+```powershell
+git rev-parse HEAD    # คัดลอก SHA นี้ไปส่งใน Moodle พร้อม repo URL
+git status --short    # ต้องไม่มี output (tree สะอาด) จึงค่อย push/ส่ง
+```
+
+ส่ง 2 อย่างใน Moodle: (1) URL ของ GitHub repository, (2) commit SHA จาก `git rev-parse HEAD`
+
+---
+
+## 10. Submission Test Cases (TC1–TC4) — เจ้าของต้องเทียบคำนวณมือเอง
+
+> คอลัมน์ Expected อ้างอิงการคำนวณมือใน §3 ของไฟล์นี้ — **ทุกแถวต้องให้เจ้าของโปรเจกต์
+> คำนวณด้วยเครื่องคิดเลข/มือของตนเองเทียบอีกครั้ง** และรันคำสั่งซ้ำตาม §1 ในรันสุดท้ายก่อนส่ง
+> คอลัมน์ Actual มาจากรันจริงรอบเอกสารนี้ (2026-12-15) · suite รวม 75 passed
+
+| Case ID / Name | Input (พร้อมหน่วย) | Expected / Reference | Actual (รันจริง) | Status |
+|---|---|---|---|---|
+| **TC1** Transfer characteristic | `IDSS = 8 mA`, `VP = −4 V` | `ID(0)=8.000 mA`, `ID(VP)=0.000 mA`, `ID(−2 V)=2.000 mA` (§3.1) — **รอเทียบคำนวณมือเจ้าของ** | `8.000 / 0.000 / 2.000 mA`, กราฟมี Title/แกน/legend/grid, exit 0 | **PASS** (รันจริง) · มือยืนยันซ้ำ |
+| **TC2** Normal self-bias Q-point | `VDD=15 V, RD=2 kΩ, RS=1 kΩ, IDSS=8 mA, VP=−4 V` | `IDQ=2.000 mA, VGSQ=−2.000 V, VDSQ=9.000 V`, saturation, residual ≤ `1e-9 A` (§3.2) — **รอเทียบคำนวณมือเจ้าของ** | ค่าเดียวกันทุกตัว, `Region saturation`, exit 0 | **PASS** (รันจริง) · มือยืนยันซ้ำ |
+| **TC3** Low-VDD warning / model-limit | จาก TC2 เปลี่ยน `VDD = 6 V` เท่านั้น | `VDSQ = 0.000 V`, `VDS < VGS−VP` → WARNING + `model_valid=False`, exit 3 — **รอเทียบคำนวณมือเจ้าของ** | `WARNING: V_DS (0.000 V) < V_GS - V_P (2.000 V); ...`, exit 3 | **PASS** (รันจริง) · มือยืนยันซ้ำ |
+| **TC4** Invalid / out-of-range input | `VP = +1 V` (ผิดเครื่องหมาย N-channel) | ปฏิเสธ exit 2 พร้อมข้อความ ไม่มี traceback — **รอเทียบสเปก §4.1 ด้วยตนเอง** | `ERROR: V_P must be negative and within [-20, -0.1] V...`, exit 2 | **PASS** (รันจริง) · มือยืนยันซ้ำ |
+
+คำสั่งเฉพาะเคส (รันจาก root):
+
+```powershell
+.\.venv\Scripts\python scripts\run_transfer.py --idss-mA 8 --vp-V -4
+.\.venv\Scripts\python src\cli.py --idss-mA 8 --vp-V -4 --vdd-V 15 --rd-kohm 2 --rs-kohm 1
+.\.venv\Scripts\python src\cli.py --vdd-V 6
+.\.venv\Scripts\python src\cli.py --vp-V 1
+```
