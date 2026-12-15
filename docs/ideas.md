@@ -167,6 +167,11 @@ Python CLI + matplotlib, pytest, เอกสาร CLO3) แล้วให้ 
   `RS <= 0`, non-finite) -> error exit 2, no result. Model-limit violation
   (requested `VGS > 0`, or solved point fails `VDS >= VGS - VP`) -> values shown
   flagged `model_valid = false` + WARNING, exit 3.
-- All five reviewer questions are now answered; remaining step is the solver-method
-  choice and overall design approval (no application code before that).
+- All five reviewer questions are now answered.
+
+**Owner decision 6 — solver method (2026-12-15)**
+- **Owner chose (c): bisection primary + closed-form quadratic cross-check.**
+  Consequence: spurious root and small-`RS` precision loss become explicit test cases.
+- Remaining step: owner approval of the short design doc
+  (`docs/superpowers/specs/2026-12-15-jfet-analyzer-design.md`). No application code before that.
 
