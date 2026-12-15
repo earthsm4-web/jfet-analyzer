@@ -10,7 +10,7 @@
 .\.venv\Scripts\python src\cli.py --idss-mA 8 --vp-V -4 --vdd-V 15 --rd-kohm 2 --rs-kohm 1 --save-plot
 ```
 
-ผลรวมของชุดทดสอบ: **46 passed** (`tests/test_units.py`, `test_jfet_model.py`, `test_self_bias.py`,
+ผลรวมของชุดทดสอบ: **59 passed** (`tests/test_units.py`, `test_jfet_model.py`, `test_self_bias.py`,
 `test_plots.py`, `test_cli.py`)
 
 ## 2. ตารางผลตรวจ J1–J6
@@ -38,7 +38,7 @@ I_D = I_DSS · (1 − V_GS / V_P)²
 
 ### 3.2 Self-Bias (J4) — เลือกรากที่ถูกต้อง
 
-ให้ `x = I_D · R_S / |V_P| = I_D · 250` (เมื่อ `I_D` เป็น mA) สมการ `I_D = I_DSS(1 − V_GS/V_P)²`
+ให้ `x = I_D · R_S / |V_P| = 0.25 · I_D[mA]` สมการ `I_D = I_DSS(1 − V_GS/V_P)²`
 โดย `V_GS = −I_D·R_S` เขียนใหม่ได้
 
 ```

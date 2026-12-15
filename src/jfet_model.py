@@ -105,6 +105,23 @@ def shockley_id(vgs_v: float, params: JfetParams) -> float:
     return params.idss_a * (1.0 - vgs_v / params.vp_v) ** 2
 
 
+def validate_curve_points(points: int) -> None:
+    """Validate the number of transfer-curve samples.
+
+    Args:
+        points: Requested sample count.
+
+    Raises:
+        InvalidParameterError: if ``points`` is not an integer in [11, 1001].
+    """
+    if isinstance(points, bool) or not isinstance(points, int):
+        raise InvalidParameterError(f"points must be an integer (got {points!r})")
+    if not MIN_CURVE_POINTS <= points <= MAX_CURVE_POINTS:
+        raise InvalidParameterError(
+            f"points must be within [{MIN_CURVE_POINTS}, {MAX_CURVE_POINTS}] (got {points})"
+        )
+
+
 def transfer_curve(params: JfetParams, points: int = 101) -> list[tuple[float, float]]:
     """Sample the transfer characteristic from pinch-off to V_GS = 0.
 
@@ -118,12 +135,7 @@ def transfer_curve(params: JfetParams, points: int = 101) -> list[tuple[float, f
     Raises:
         InvalidParameterError: if ``points`` is outside [11, 1001].
     """
-    if isinstance(points, bool) or not isinstance(points, int):
-        raise InvalidParameterError(f"points must be an integer (got {points!r})")
-    if not MIN_CURVE_POINTS <= points <= MAX_CURVE_POINTS:
-        raise InvalidParameterError(
-            f"points must be within [{MIN_CURVE_POINTS}, {MAX_CURVE_POINTS}] (got {points})"
-        )
+    validate_curve_points(points)
 
     span_v = 0.0 - params.vp_v
     step_v = span_v / (points - 1)

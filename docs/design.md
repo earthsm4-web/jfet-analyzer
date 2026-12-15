@@ -190,7 +190,7 @@ VERIFICATION
 | `cross_check_delta_a` | float | A | ผลต่าง Bisection กับ closed-form |
 | `warnings` | list[str] | – | ข้อความเตือนทั้งหมด |
 
-**Exit codes**: `0` = สำเร็จ, `2` = อินพุตไม่ถูกต้อง, `3` = แบบจำลองไม่ครอบคลุมผลลัพธ์
+**Exit codes**: `0` = สำเร็จ, `2` = อินพุตไม่ถูกต้อง, `3` = แบบจำลองไม่ครอบคลุมผลลัพธ์ หรือ cross-check ไม่ผ่านเกณฑ์ `1e-9 A`
 
 ---
 

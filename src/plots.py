@@ -13,31 +13,36 @@ import matplotlib
 matplotlib.use("Agg")  # headless: write files only, never open a window
 
 import matplotlib.pyplot as plt  # noqa: E402  (must follow matplotlib.use)
+from matplotlib.figure import Figure  # noqa: E402
 
 from jfet_model import JfetParams, transfer_curve  # noqa: E402
 from self_bias import QPoint, SelfBiasCircuit  # noqa: E402
 from units import a_to_ma, ohm_to_kohm  # noqa: E402
 
 
-def plot_transfer(
+def build_figure(
     params: JfetParams,
     circuit: SelfBiasCircuit,
     q_point: QPoint,
-    out_path: Path,
     points: int = 101,
-) -> Path:
-    """Draw the transfer curve, the self-bias load line and the Q-point.
+) -> Figure:
+    """Build the transfer-curve figure without touching the filesystem.
 
     Args:
-        params: JFET parameters.
-        circuit: Self-bias circuit (supplies R_S for the load line).
+        params: JFET parameters (must match ``circuit.jfet``).
+        circuit: Self-bias circuit; supplies R_S for the load line.
         q_point: Operating point to mark.
-        out_path: Destination PNG path; parent directories are created.
         points: Number of transfer-curve samples.
 
     Returns:
-        The path written.
+        The matplotlib figure.
+
+    Raises:
+        ValueError: if ``params`` does not match ``circuit.jfet``.
     """
+    if params != circuit.jfet:
+        raise ValueError("params and circuit.jfet must describe the same JFET")
+
     curve = transfer_curve(params, points)
     vgs_v = [sample[0] for sample in curve]
     id_ma = [a_to_ma(sample[1]) for sample in curve]
@@ -80,10 +85,32 @@ def plot_transfer(
     axes.legend(loc="upper left", fontsize=8)
     axes.set_xlim(params.vp_v, 0.0)
     axes.set_ylim(bottom=0.0)
+    figure.tight_layout()
+    return figure
 
+
+def plot_transfer(
+    params: JfetParams,
+    circuit: SelfBiasCircuit,
+    q_point: QPoint,
+    out_path: Path,
+    points: int = 101,
+) -> Path:
+    """Draw the figure and save it as a PNG.
+
+    Args:
+        params: JFET parameters (must match ``circuit.jfet``).
+        circuit: Self-bias circuit (supplies R_S for the load line).
+        q_point: Operating point to mark.
+        out_path: Destination PNG path; parent directories are created.
+        points: Number of transfer-curve samples.
+
+    Returns:
+        The path written.
+    """
+    figure = build_figure(params, circuit, q_point, points)
     destination = Path(out_path)
     destination.parent.mkdir(parents=True, exist_ok=True)
-    figure.tight_layout()
     figure.savefig(destination, dpi=150)
     plt.close(figure)
     return destination

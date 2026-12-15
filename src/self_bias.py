@@ -32,6 +32,24 @@ CUTOFF_CURRENT_A = 1e-12
 
 VOLTAGE_TOLERANCE_V = 1e-12
 
+MIN_VDD_V = 1.0
+"""Contract minimum supply voltage (V)."""
+
+MAX_VDD_V = 30.0
+"""Contract maximum supply voltage (V)."""
+
+MIN_RD_OHM = 0.0
+"""Contract minimum drain resistor (ohm)."""
+
+MAX_RD_OHM = 100e3
+"""Contract maximum drain resistor (ohm) = 100 kOhm."""
+
+MAX_RS_OHM = 100e3
+"""Contract maximum source resistor (ohm) = 100 kOhm."""
+
+ROOT_RELATIVE_TOLERANCE = 1e-9
+"""Relative slack when accepting a closed-form root at the I_DSS boundary."""
+
 
 @dataclass(frozen=True)
 class SelfBiasCircuit:
@@ -75,21 +93,29 @@ class QPoint:
 
 
 def _validate_circuit(vdd_v: float, rd_ohm: float, rs_ohm: float) -> None:
+    """Validate the circuit against the ranges in docs/design.md §7.1."""
     for name, value in (("V_DD", vdd_v), ("R_D", rd_ohm), ("R_S", rs_ohm)):
         if not isinstance(value, (int, float)) or not math.isfinite(value):
             raise InvalidParameterError(f"{name} must be a finite number (got {value!r})")
-    if vdd_v <= 0.0:
-        raise InvalidParameterError(f"V_DD must be greater than 0 V (got {vdd_v:.3f} V)")
-    if rd_ohm < 0.0:
-        raise InvalidParameterError(f"R_D must not be negative (got {rd_ohm:.3f} ohm)")
-    if rs_ohm <= 0.0:
+    if not MIN_VDD_V <= vdd_v <= MAX_VDD_V:
         raise InvalidParameterError(
-            f"R_S must be greater than 0 ohm; self-bias needs R_S (got {rs_ohm:.3f} ohm)"
+            f"V_DD must be within [{MIN_VDD_V:.0f}, {MAX_VDD_V:.0f}] V "
+            f"(got {vdd_v:.3f} V)"
+        )
+    if not MIN_RD_OHM <= rd_ohm <= MAX_RD_OHM:
+        raise InvalidParameterError(
+            f"R_D must be within [{MIN_RD_OHM:.0f}, {MAX_RD_OHM / 1e3:.0f}] kOhm "
+            f"(got {rd_ohm / 1e3:.3f} kOhm)"
+        )
+    if not 0.0 < rs_ohm <= MAX_RS_OHM:
+        raise InvalidParameterError(
+            f"R_S must be greater than 0 and at most {MAX_RS_OHM / 1e3:.0f} kOhm; "
+            f"self-bias needs R_S (got {rs_ohm / 1e3:.6f} kOhm)"
         )
 
 
 def _bisect(objective, lo: float, hi: float, iterations: int) -> float:
-    """Bisection on a sign-changing bracket ``[lo, hi]``."""
+    """Bisection on a sign-changing bracket ``[lo, hi]`` (A, A, dimensionless)."""
     f_lo = objective(lo)
     f_hi = objective(hi)
     if not f_lo < 0.0 < f_hi:
@@ -119,12 +145,22 @@ def _valid_quadratic_roots(circuit: SelfBiasCircuit) -> list[float]:
     if discriminant < 0.0:
         return []
     root = math.sqrt(discriminant)
-    candidates = [(-coeff_b + root) / (2.0 * coeff_a), (-coeff_b - root) / (2.0 * coeff_a)]
+    # Stable form: avoids the catastrophic cancellation the textbook formula
+    # suffers for small R_S, where the two roots differ by many orders of
+    # magnitude and the small one loses all its significant digits.
+    stable = -0.5 * (coeff_b + math.copysign(root, coeff_b))
+    if stable == 0.0:
+        candidates = [-coeff_b / (2.0 * coeff_a)]
+    else:
+        candidates = [stable / coeff_a, coeff_c / stable]
     valid: list[float] = []
     for current_a in candidates:
-        vgs_v = -current_a * circuit.rs_ohm
-        if 0.0 <= current_a <= jfet.idss_a and jfet.vp_v <= vgs_v <= 0.0:
-            valid.append(current_a)
+        if not math.isfinite(current_a):
+            continue
+        if 0.0 <= current_a <= jfet.idss_a * (1.0 + ROOT_RELATIVE_TOLERANCE):
+            vgs_v = -current_a * circuit.rs_ohm
+            if jfet.vp_v - VOLTAGE_TOLERANCE_V <= vgs_v <= 0.0:
+                valid.append(current_a)
     return valid
 
 

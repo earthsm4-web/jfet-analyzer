@@ -12,10 +12,17 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from pathlib import Path
 
-from jfet_model import InvalidParameterError, JfetParams, ModelLimitError, shockley_id
+from jfet_model import (
+    InvalidParameterError,
+    JfetParams,
+    ModelLimitError,
+    shockley_id,
+    validate_curve_points,
+)
 from plots import plot_transfer
 from self_bias import QPoint, SelfBiasCircuit, solve_q_point
 from units import a_to_ma, kohm_to_ohm, ma_to_a
@@ -26,6 +33,7 @@ EXIT_MODEL_LIMIT = 3
 
 DEFAULT_PLOT_PATH = Path("outputs") / "transfer_curve.png"
 RESIDUAL_LIMIT_A = 1e-9
+CROSS_CHECK_LIMIT_A = 1e-9
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -61,7 +69,7 @@ def _print_report(
     saturation_ok = q_point.model_valid
     residual_ok = abs(q_point.residual_a) <= RESIDUAL_LIMIT_A
     cross_check = q_point.cross_check_delta_a
-    cross_check_ok = cross_check == cross_check and abs(cross_check) <= RESIDUAL_LIMIT_A
+    cross_check_ok = math.isfinite(cross_check) and abs(cross_check) <= CROSS_CHECK_LIMIT_A
 
     print("JFET Self-Bias Analysis")
     print("  Model        : N-channel JFET, Shockley square-law (lambda = 0)")
@@ -88,14 +96,18 @@ def _print_report(
         f"  Residual     : {q_point.residual_a:.1e} A  (limit {RESIDUAL_LIMIT_A:.0e} A)"
         f"  -> {_pass_fail(residual_ok)}"
     )
-    if cross_check_ok:
-        print(f"  Cross-check  : bisection vs quadratic delta = {cross_check:.1e} A  -> PASS")
+    if math.isfinite(cross_check):
+        print(
+            f"  Cross-check  : bisection vs quadratic delta = {cross_check:.1e} A "
+            f"(limit {CROSS_CHECK_LIMIT_A:.0e} A)  -> {_pass_fail(cross_check_ok)}"
+        )
     else:
         print("  Cross-check  : bisection vs quadratic delta = n/a  -> NOT CHECKED")
 
     if single_id_a is not None:
         print()
-        print(f"I_D at V_GS = {args.vgs_v:.3f} V : {a_to_ma(single_id_a):.3f} mA")
+        cutoff_note = " (cutoff)" if single_id_a == 0.0 else ""
+        print(f"I_D at V_GS = {args.vgs_v:.3f} V : {a_to_ma(single_id_a):.3f} mA{cutoff_note}")
 
     for warning in q_point.warnings:
         print(warning)
@@ -129,12 +141,14 @@ def _print_json(
         "region": q_point.region,
         "model_valid": q_point.model_valid,
         "residual_a": q_point.residual_a,
-        "cross_check_delta_a": q_point.cross_check_delta_a,
+        "cross_check_delta_a": (
+            q_point.cross_check_delta_a if math.isfinite(q_point.cross_check_delta_a) else None
+        ),
         "warnings": list(q_point.warnings),
         "single_point_id_ma": None if single_id_a is None else a_to_ma(single_id_a),
         "plot_path": None if plot_path is None else str(plot_path),
     }
-    print(json.dumps(payload, ensure_ascii=False, indent=2))
+    print(json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -142,6 +156,7 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
 
     try:
+        validate_curve_points(args.curve_points)
         params = JfetParams(idss_a=ma_to_a(args.idss_ma), vp_v=args.vp_v)
         circuit = SelfBiasCircuit(
             vdd_v=args.vdd_v,
@@ -168,7 +183,10 @@ def main(argv: list[str] | None = None) -> int:
     else:
         _print_report(args, params, q_point, single_id_a, plot_path)
 
-    return EXIT_OK if q_point.model_valid else EXIT_MODEL_LIMIT
+    verified = math.isfinite(q_point.cross_check_delta_a) and (
+        abs(q_point.cross_check_delta_a) <= CROSS_CHECK_LIMIT_A
+    )
+    return EXIT_OK if q_point.model_valid and verified else EXIT_MODEL_LIMIT
 
 
 if __name__ == "__main__":

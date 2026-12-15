@@ -78,3 +78,48 @@ def test_save_plot_creates_file():
     plot = ROOT / "outputs" / "transfer_curve.png"
     assert plot.exists()
     assert plot.stat().st_size > 10_000
+
+def _reject_constant(value: str):
+    raise AssertionError(f"invalid JSON constant: {value}")
+
+
+def test_zero_idss_exits_2():
+    result = _run("--idss-mA", "0")
+    assert result.returncode == 2
+    assert "I_DSS" in (result.stdout + result.stderr)
+
+
+def test_supply_outside_contract_range_exits_2():
+    result = _run("--vdd-V", "50")
+    assert result.returncode == 2
+    assert "V_DD" in (result.stdout + result.stderr)
+
+
+def test_rd_outside_contract_range_exits_2():
+    result = _run("--rd-kohm", "500")
+    assert result.returncode == 2
+    assert "R_D" in (result.stdout + result.stderr)
+
+
+def test_rs_outside_contract_range_exits_2():
+    result = _run("--rs-kohm", "1000000")
+    assert result.returncode == 2
+    assert "R_S" in (result.stdout + result.stderr)
+
+
+def test_bad_curve_points_exits_2_even_without_plot():
+    result = _run(*J4, "--curve-points", "5")
+    assert result.returncode == 2
+    assert "points" in (result.stdout + result.stderr)
+
+
+def test_single_point_reports_cutoff():
+    result = _run(*J4, "--vgs-V", "-4")
+    assert result.returncode == 0
+    assert "cutoff" in result.stdout
+
+
+def test_json_is_strict_and_cross_check_is_finite():
+    result = _run(*J4, "--json")
+    data = json.loads(result.stdout, parse_constant=_reject_constant)
+    assert data["cross_check_delta_a"] is not None

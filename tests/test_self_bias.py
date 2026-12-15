@@ -1,5 +1,7 @@
 """Tests for the N-channel JFET self-bias Q-point solver."""
 
+import math
+
 import pytest
 
 from jfet_model import InvalidParameterError, JfetParams
@@ -69,3 +71,29 @@ def test_too_few_iterations_rejected():
 
 def test_id_q_ma_property():
     assert solve_q_point(_circuit()).id_q_ma == pytest.approx(2.0, abs=1e-6)
+
+def test_small_source_resistor_cross_check_stays_accurate():
+    # Reviewer regression: tiny R_S makes the naive quadratic formula lose
+    # precision, so the cross-check must not degrade or disappear.
+    tiny_rs = SelfBiasCircuit(
+        vdd_v=15.0, rd_ohm=0.0, rs_ohm=2e-5, jfet=JfetParams(idss_a=5e-4, vp_v=-10.0)
+    )
+    q = solve_q_point(tiny_rs)
+    assert math.isfinite(q.cross_check_delta_a)
+    assert abs(q.cross_check_delta_a) <= 1e-9
+
+
+@pytest.mark.parametrize("vdd", [0.5, 50.0])
+def test_supply_outside_contract_range_rejected(vdd):
+    with pytest.raises(InvalidParameterError):
+        solve_q_point(_circuit(vdd=vdd))
+
+
+def test_rd_above_contract_range_rejected():
+    with pytest.raises(InvalidParameterError):
+        solve_q_point(_circuit(rd=500e3))
+
+
+def test_rs_above_contract_range_rejected():
+    with pytest.raises(InvalidParameterError):
+        solve_q_point(_circuit(rs=1e9))

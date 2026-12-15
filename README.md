@@ -31,11 +31,11 @@ python -m venv .venv
 
 | Flag | หน่วย | ความหมาย | ค่าเริ่มต้น |
 |------|-------|----------|-------------|
-| `--idss-mA` | mA | `I_DSS` (ต้อง > 0, ≤ 100) | `8.0` |
+| `--idss-mA` | mA | `I_DSS` (ต้อง > 0 และ ≤ 100) | `8.0` |
 | `--vp-V` | V | `V_P = V_GS(off)` (ต้องติดลบ, −20…−0.1) | `-4.0` |
-| `--vdd-V` | V | `V_DD` (ต้อง > 0) | `15.0` |
-| `--rd-kohm` | kΩ | `R_D` (≥ 0) | `2.0` |
-| `--rs-kohm` | kΩ | `R_S` (ต้อง > 0) | `1.0` |
+| `--vdd-V` | V | `V_DD` (1…30) | `15.0` |
+| `--rd-kohm` | kΩ | `R_D` (0…100) | `2.0` |
+| `--rs-kohm` | kΩ | `R_S` (ต้อง > 0 และ ≤ 100) | `1.0` |
 | `--curve-points` | – | จำนวนจุดของ Transfer Curve (11…1001) | `101` |
 | `--vgs-V` | V | ประเมิน `I_D` ที่ `V_GS` ที่กำหนด (ไม่บังคับ) | – |
 | `--json` | – | แสดงผลเป็น JSON | ปิด |
@@ -73,7 +73,7 @@ Plot saved   : outputs\transfer_curve.png
 |------|----------|
 | `0` | สำเร็จ และ Q-point อยู่ในย่าน saturation |
 | `2` | อินพุตไม่ถูกต้อง หรือ `V_GS` ที่ขออยู่นอกขอบเขตแบบจำลอง |
-| `3` | แก้สมการได้แต่ผลไม่อยู่ในย่าน saturation (ohmic) → มี Warning |
+| `3` | แก้สมการได้แต่ผลไม่ผ่านการตรวจ (ohmic หรือ cross-check เกิน 1e-9 A) → มี Warning |
 
 ตัวอย่างกรณีที่แบบจำลองไม่ครอบคลุม (`--vdd-V 6`):
 
@@ -88,7 +88,7 @@ WARNING: V_DS (0.000 V) < V_GS - V_P (2.000 V); the JFET is in the ohmic region,
 .\.venv\Scripts\python -m pytest -q
 ```
 
-ผลจริงล่าสุด: **46 passed** (units, model, solver, plot, CLI)
+ผลจริงล่าสุด: **59 passed** (units, model, solver, plot, CLI)
 
 ## โครงสร้าง
 

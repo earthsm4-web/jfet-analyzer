@@ -25,3 +25,16 @@ def test_plot_creates_missing_parent_directory(tmp_path):
     out = tmp_path / "nested" / "outputs" / "curve.png"
     plot_transfer(jfet, circuit, q, out)
     assert out.exists()
+
+def test_figure_axes_have_units_and_q_marker():
+    import matplotlib.pyplot as plt
+    from plots import build_figure
+
+    jfet, circuit, q = _setup()
+    figure = build_figure(jfet, circuit, q)
+    axes = figure.axes[0]
+    assert axes.get_xlabel() == "V_GS (V)"
+    assert axes.get_ylabel() == "I_D (mA)"
+    labels = [line.get_label() for line in axes.get_lines()]
+    assert "Q-point" in labels
+    plt.close(figure)
