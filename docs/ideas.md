@@ -111,7 +111,7 @@ Python CLI + matplotlib, pytest, เอกสาร CLO3) แล้วให้ 
 
 ---
 
-### 2.2 Reviewer pass (brainstorming) — pending owner answers
+### 2.2 Reviewer pass (brainstorming) — decisions recorded
 
 > Reviewer note: the pasted *Before AI* content in the review request was still the
 > placeholder `[วางเนื้อหา Before AI ของคุณที่นี่]`, and §1 above is likewise unfilled.
@@ -164,9 +164,10 @@ Python CLI + matplotlib, pytest, เอกสาร CLO3) แล้วให้ 
 
 **Owner decision 5 — failure behaviour (2026-12-15)**
 - **Owner chose (a): split contract.** Invalid input (out-of-range, `VP >= 0`,
-  `RS <= 0`, non-finite) -> error exit 2, no result. Model-limit violation
-  (requested `VGS > 0`, or solved point fails `VDS >= VGS - VP`) -> values shown
-  flagged `model_valid = false` + WARNING, exit 3.
+  `RS <= 0`, non-finite) and requested `VGS > 0` -> error exit 2, no result.
+  Solved point failing `VDS >= VGS - VP` (ohmic) -> values shown flagged
+  `model_valid = false` + WARNING, exit 3. Residual is reported PASS/FAIL;
+  a failed/absent cross-check also gates exit to 3.
 - All five reviewer questions are now answered.
 
 **Owner decision 6 — solver method (2026-12-15)**

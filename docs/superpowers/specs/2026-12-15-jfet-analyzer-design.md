@@ -1,8 +1,12 @@
 # JFET Analyzer — Short Design (for owner approval)
 
 - Date: 2026-12-15
-- Status: **pending owner approval** — no application code until approved
-- Input: owner scope in `docs/ideas.md` §2.2 (decisions 1–6)
+- Status: **approved by owner 2026-12-15** (see `docs/ideas.md` §2.2 decisions 1–7)
+- Input: owner scope in `docs/ideas.md` §2.2 (decisions 1–7)
+
+> Superseded after approval: decision 7 keeps `--json` output and the
+> marginal-saturation warning as documented extensions, overriding the
+> "no JSON" (row 2) and "marginal not in design" notes below.
 
 ## Intent
 
@@ -20,7 +24,7 @@ check) and shows it as CLI text + one PNG plot.
 | 2 | Deliverable | CLI text + one matplotlib PNG; no notebook, no JSON |
 | 3 | Units | mA/kOhm/V at the CLI edge; SI (A/V/ohm) for all calculation; mA on display |
 | 4 | Tolerance | Absolute `1e-9 A` on residual and cross-check delta |
-| 5 | Failure behaviour | Invalid input → error exit 2, no result. Model-limit (`VGS > 0`, ohmic) → flagged values + WARNING, exit 3 |
+| 5 | Failure behaviour | Invalid input and requested `VGS > 0` → error exit 2, no result. Solved ohmic point (`VDS < VGS − VP`) → flagged values + WARNING, exit 3. Residual reported PASS/FAIL; failed/absent cross-check also gates exit 3 |
 | 6 | Solver | Bisection primary + closed-form quadratic cross-check |
 
 ## Scope lock (3-hour feasibility)
@@ -34,7 +38,7 @@ breakdown, datasheet parsing, P-channel/multi-device, AC/transient, web/GUI/ngsp
 ## Model-validity rules (non-negotiable)
 
 - `VP < 0` (`VGS(off)`); window `VP ≤ VGS ≤ 0`; `VGS ≤ VP` → cutoff `ID = 0`
-- `VGS > 0` → model-limit error, never a silent number
+- `VGS > 0` → model-limit error, exit 2, never a silent number
 - Q-point accepted only if `VDS ≥ VGS − VP`; otherwise `ohmic`, `model_valid = false`
 - Quadratic roots filtered to `VP ≤ VGS ≤ 0` (spurious-root trap is a test case)
 
@@ -65,8 +69,8 @@ Proposed input ranges (from existing contract — *approve or amend*):
 - Exit-code split (2 vs 3) implements decision 5 — flagged here because the
   owner's scope line said only "warn when out of model range".
 - Input ranges above are carried from the existing I/O contract, not re-decided.
-- Near-boundary ("marginal saturation") warning is **not** in this design — the
-  owner did not decide it; add later only if wanted.
+- Near-boundary ("marginal saturation") warning: **not decided at design time**;
+  later kept as a documented extension by owner decision 7 (see banner above).
 
 ## Next step if approved
 

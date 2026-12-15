@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3.12, matplotlib, pytest; PowerShell + git on Windows.
 
-**Spec:** `docs/superpowers/specs/2026-12-15-jfet-analyzer-design.md`; owner decisions in `docs/ideas.md` §2.2 (decisions 1–6); contract details in `docs/design.md`.
+**Spec:** `docs/superpowers/specs/2026-12-15-jfet-analyzer-design.md`; owner decisions in `docs/ideas.md` §2.2 (decisions 1–7); contract details in `docs/design.md`.
 
 ## Global Constraints
 
@@ -39,7 +39,7 @@
 - Produces: mapping table (design clause → file:function → test name) recorded in the execution notes
 
 - [ ] **Step 1:** For each decision 1–6, locate the implementing function and its pinning test (e.g. decision 6 → `self_bias.solve_q_point` + `test_spurious_quadratic_root_is_not_returned`).
-- [ ] **Step 2:** Verify unit boundary: grep `src/` for `1e3` outside `units.py`; confirm CLI converts at entry only.
+- [ ] **Step 2:** Verify unit boundary: grep `src/` for `1e3` in arithmetic paths outside `units.py` (error-message display formatting is exempt); confirm CLI converts at entry only.
 - [ ] **Step 3:** Verify failure split: invalid input raises `InvalidParameterError` (exit 2); ohmic sets `model_valid=False` (exit 3).
 - [ ] **Step 4:** Record any clause with no code or no test as a finding for Task 2. Expected: clause coverage complete except the two known extensions.
 
@@ -70,7 +70,7 @@
 - [ ] **Step 1:** Run `.\.venv\Scripts\python -m pytest -q` — expected: all pass (75 at plan time).
 - [ ] **Step 2:** Run V1/V2a/V3a–e commands from `docs/validation.md` §8; compare exit codes (0 / 2 / 3) and key values (`2.000 mA`, margin `0.500 V`, WARNING texts).
 - [ ] **Step 3:** If every value matches §8, leave the file unchanged and note "re-confirmed, no drift"; else update the changed cells with the new observed values and mark which run produced them.
-- [ ] **Step 4:** Confirm PNG artefacts exist (`outputs/transfer_curve.png`, `outputs/transfer_model.png`, `outputs/self_bias.png`) without regenerating them.
+- [ ] **Step 4:** Confirm PNG artefacts exist without regenerating them — CLI deliverable is `outputs/transfer_curve.png` (opt-in via `--save-plot`); `outputs/transfer_model.png` and `outputs/self_bias.png` are demo-script artefacts.
 
 ### Task 4: Close-out
 
