@@ -152,5 +152,10 @@ Python CLI + matplotlib, pytest, เอกสาร CLO3) แล้วให้ 
 **Owner decision 2 — deliverable shape (2026-12-15)**
 - **Owner chose (b): CLI text output + one matplotlib PNG transfer plot.**
   Consequence: notebook and JSON output are out of scope for this lab.
-  Still pending: units/conversion point, numeric tolerance, invalid-input behaviour.
+
+**Owner decision 3 — units / conversion point (2026-12-15)**
+- **Owner chose (b): CLI accepts mA/kOhm/V; one conversion boundary converts to SI
+  (A/V/ohm) for all calculation; display converts back (mA).**
+  Consequence: no mixed-unit arithmetic inside the model/solver.
+  Still pending: numeric tolerance, invalid-input behaviour.
 
