@@ -60,9 +60,9 @@ I_D = I_DSS · (1 − V_GS / V_P)²
 
 | หลักฐาน | ที่อยู่ |
 |----------|---------|
-| stdout/JSON ของทุกกรณี | `.superpowers/sdd/.../runs.txt` (local, ไม่ commit) |
+| ชุดทดสอบ | `tests/` (59 tests) |
 | กราฟจากข้อมูลจริง | `outputs/transfer_curve.png` |
-| ชุดทดสอบ | `tests/` (46 tests) |
+| คำสั่งที่ใช้สร้าง Observed | §1 ด้านบน (รันซ้ำได้ทุกค่า) |
 
 ## 5. ข้อจำกัดที่ยังคงอยู่
 
