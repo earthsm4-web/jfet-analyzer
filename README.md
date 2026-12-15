@@ -82,27 +82,71 @@ Plot saved   : outputs\transfer_curve.png
 WARNING: V_DS (0.000 V) < V_GS - V_P (2.000 V); the JFET is in the ohmic region, which the Shockley model in this lab does not cover
 ```
 
+## โมดูล Transfer Model (ไม่ใช้ Self-Bias)
+
+สคริปต์เดโมสำหรับขั้น Transfer Characteristic อย่างเดียว — แยกฟังก์ชันคำนวณ (`jfet_model.py`)
+ออกจากส่วนพล็อต (`transfer_plot.py`) ชัดเจน และ **ไม่ import `self_bias`** เลย
+
+```powershell
+.\.venv\Scripts\python scripts\run_transfer.py
+```
+
+| Flag | หน่วย | ความหมาย | ค่าเริ่มต้น |
+|------|-------|----------|-------------|
+| `--idss-mA` | mA | `I_DSS` (ต้อง > 0 และ ≤ 100) | `8.0` |
+| `--vp-V` | V | `V_P = V_GS(off)` (ต้องติดลบ, −20…−0.1) | `-4.0` |
+| `--curve-points` | – | จำนวนจุดของ Transfer Curve (11…1001) | `101` |
+| `--vgs-V` | V | ประเมิน `I_D` ที่ `V_GS` ที่กำหนด (ไม่บังคับ) | – |
+| `--out` | – | ไฟล์ PNG ปลายทาง | `outputs/transfer_model.png` |
+
+ตัวอย่างผลรันจริง (ค่าเริ่มต้น):
+
+```
+Transfer Model - N-channel JFET (Shockley square-law, lambda = 0)
+  Defaults source : docs/design.md section 4.1 (values printed below)
+
+PARAMETERS
+  I_DSS        : 8.000 mA
+  V_P          : -4.000 V
+  V_GS range   : -4.000 V to 0.000 V
+  Curve points : 101
+
+RESULTS
+  I_D at V_GS = 0.000 V (I_DSS)   : 8.000 mA
+  I_D at V_GS = -4.000 V (cutoff) : 0.000 mA
+  I_D at V_GS = -2.000 V (V_P/2)  : 2.000 mA
+  Curve maximum                    : 8.000 mA
+  Curve minimum                    : 0.000 mA
+Plot saved   : outputs\transfer_model.png
+```
+
+กราฟ `outputs/transfer_model.png` มี Title, แกน `V_GS (V)`, แกน `I_D (mA)`, Legend และ Grid;
+marker คือจุดที่โมเดลกำหนด: `(V_P, 0)`, `(0, I_DSS)`, `(V_P/2, I_DSS/4)`
+Exit code: `0` สำเร็จ, `2` อินพุตไม่ผ่าน
+
 ## การทดสอบ
 
 ```powershell
 .\.venv\Scripts\python -m pytest -q
 ```
 
-ผลจริงล่าสุด: **59 passed** (units, model, solver, plot, CLI)
+ผลจริงล่าสุด: **69 passed** (units, model, solver, plot, CLI, transfer-only)
 
 ## โครงสร้าง
 
 ```
-src/units.py        แปลงหน่วยที่ขอบ (mA ↔ A, kΩ ↔ Ω)
-src/jfet_model.py   Shockley model, cutoff, model-limit, transfer curve
-src/self_bias.py    bisection solver, quadratic cross-check, region/residual
-src/plots.py        transfer curve + load line + Q marker (PNG)
-src/cli.py          CLI, JSON, exit codes
-tests/              pytest ตาม Acceptance Criteria
-docs/ideas.md       ไอเดียก่อนใช้ AI + ผล review
-docs/design.md      requirements, I/O contract, architecture
-docs/validation.md  ผลตรวจ J1–J6 จากรันจริง
-outputs/            กราฟที่สร้างจากการรันจริง
+src/units.py          แปลงหน่วยที่ขอบ (mA ↔ A, kΩ ↔ Ω)
+src/jfet_model.py     Shockley model, cutoff, model-limit, transfer curve
+src/self_bias.py      bisection solver, quadratic cross-check, region/residual
+src/plots.py          transfer curve + load line + Q marker (PNG)
+src/transfer_plot.py  Transfer-only plot (ไม่มี Q-point/load line)
+src/cli.py            CLI, JSON, exit codes
+scripts/run_transfer.py  เดโม Transfer Model: พิมพ์ค่าพร้อมหน่วย + บันทึกกราฟ
+tests/                pytest ตาม Acceptance Criteria
+docs/ideas.md         ไอเดียก่อนใช้ AI + ผล review
+docs/design.md        requirements, I/O contract, architecture
+docs/validation.md    ผลตรวจ J1–J6 และ T1–T3 จากรันจริง
+outputs/              กราฟที่สร้างจากการรันจริง
 ```
 
 ## แบบจำลองและข้อจำกัด

@@ -10,8 +10,8 @@
 .\.venv\Scripts\python src\cli.py --idss-mA 8 --vp-V -4 --vdd-V 15 --rd-kohm 2 --rs-kohm 1 --save-plot
 ```
 
-ผลรวมของชุดทดสอบ: **59 passed** (`tests/test_units.py`, `test_jfet_model.py`, `test_self_bias.py`,
-`test_plots.py`, `test_cli.py`)
+ผลรวมของชุดทดสอบ: **69 passed** (`tests/test_units.py`, `test_jfet_model.py`, `test_self_bias.py`,
+`test_plots.py`, `test_cli.py`, `test_transfer_plot.py`, `test_run_transfer.py`)
 
 ## 2. ตารางผลตรวจ J1–J6
 
@@ -60,8 +60,8 @@ I_D = I_DSS · (1 − V_GS / V_P)²
 
 | หลักฐาน | ที่อยู่ |
 |----------|---------|
-| ชุดทดสอบ | `tests/` (59 tests) |
-| กราฟจากข้อมูลจริง | `outputs/transfer_curve.png` |
+| ชุดทดสอบ | `tests/` (69 tests) |
+| กราฟจากข้อมูลจริง | `outputs/transfer_curve.png`, `outputs/transfer_model.png` |
 | คำสั่งที่ใช้สร้าง Observed | §1 ด้านบน (รันซ้ำได้ทุกค่า) |
 
 ## 5. ข้อจำกัดที่ยังคงอยู่
@@ -69,3 +69,22 @@ I_D = I_DSS · (1 − V_GS / V_P)²
 - ค่าทั้งหมดเป็นผลของแบบจำลองอุดมคติ (ไม่มี Early effect, อุณหภูมิคงที่, `I_G = 0`) — ไม่ใช่ข้อมูลวัดจากอุปกรณ์จริง
 - กรณี `V_DS < V_GS − V_P` โปรแกรมรายงาน `ohmic` + Warning และ **ไม่** ให้ค่าที่ถือว่าเชื่อถือได้ (ตาม J5)
 - ไม่มีการทดสอบกับ JFET datasheet จริงในLab นี้ เพราะไม่ได้กำหนดรหัสอุปกรณ์
+
+## 6. Transfer Model module (T1–T3)
+
+> เส้นทาง Transfer-only: `src/transfer_plot.py` + `scripts/run_transfer.py` ไม่ import `self_bias`
+> Observed ทุกบรรทัดคัดลอกจากการรันจริง (Python 3.12.7, matplotlib 3.11.2)
+
+| Case | เงื่อนไข | Observed (รันจริง) | Exit | ผล |
+|------|----------|--------------------|------|-----|
+| T1 | ค่าเริ่มต้น `8 mA`, `−4 V`, 101 จุด | `I_DSS 8.000 mA`, `V_P -4.000 V`, `V_GS range -4.000 V to 0.000 V`, `I_D(0 V) 8.000 mA`, `I_D(V_P) 0.000 mA`, `I_D(V_P/2 = -2.000 V) 2.000 mA`, `max 8.000 mA`, `min 0.000 mA` | 0 | **PASS** |
+| T2 | `--vgs-V -1` | `I_D at V_GS = -1.000 V : 4.500 mA` | 0 | **PASS** |
+| T3a | `--vp-V 1` | `ERROR: V_P must be negative and within [-20, -0.1] V (got 1.000 V); ...` | 2 | **PASS** |
+| T3b | `--vgs-V 0.5` | `ERROR: V_GS = 0.500 V is above 0 V; outside the Shockley model range ...` | 2 | **PASS** |
+| T3c | `--curve-points 5` | `ERROR: points must be within [11, 1001] (got 5)` | 2 | **PASS** |
+
+กราฟ `outputs/transfer_model.png` (58,966 bytes จากการรันจริง) มี Title, แกน `V_GS (V)`,
+แกน `I_D (mA)`, Legend (curve + 3 marker) และ Grid; marker อยู่ที่ `(V_P, 0)`, `(0, I_DSS)`,
+`(V_P/2, I_DSS/4)` ตามลำดับ
+
+การคำนวณมือสำหรับ T2: `I_D = 8 mA · (1 − (−1)/(−4))² = 8 mA · 0.75² = 4.500 mA`

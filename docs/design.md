@@ -171,7 +171,35 @@ flowchart LR
 | `self_bias.py` | `solve_q_point` | `SelfBiasCircuit(vdd_v, rd_ohm, rs_ohm, jfet)` | `QPoint` |
 | `plots.py` | `build_figure` | `JfetParams`, `SelfBiasCircuit`, `QPoint` | `Figure` |
 | `plots.py` | `plot_transfer` | เดียวกัน + `out_path` | `Path` ของ PNG |
+| `transfer_plot.py` | `build_transfer_figure` | `JfetParams`, `curve_points` | `Figure` (Transfer-only, ไม่มี Q-point) |
+| `transfer_plot.py` | `plot_transfer_curve` | `JfetParams`, `out_path`, `curve_points` | `Path` ของ PNG |
+| `scripts/run_transfer.py` | `main` | `argv` (`--idss-mA`, `--vp-V`, `--curve-points`, `--vgs-V`, `--out`) | exit code (0/2) + stdout/stderr |
 | `cli.py` | `main` | `argv` | exit code (0/2/3) + stdout/stderr |
+
+### 5.4 Transfer-only path (ขั้น Transfer Model — ไม่แตะ Self-Bias)
+
+เส้นทางนี้ใช้เมื่อต้องการเฉพาะ Transfer Characteristic (ไม่มี load line / Q-point)
+และ **ไม่ import `self_bias`** ในทุกไฟล์ของเส้นทางนี้
+
+| องค์ประกอบ | ไฟล์ | หน้าที่ |
+|------------|------|---------|
+| คำนวณ | `jfet_model.py` (เดิม) | `shockley_id`, `transfer_curve` — โมดูลคำนวณเดียวของโปรเจกต์ |
+| พล็อต | `transfer_plot.py` (ใหม่) | `build_transfer_figure(params, points)`, `plot_transfer_curve(params, out_path, points)` |
+| รัน | `scripts/run_transfer.py` (ใหม่) | พิมพ์พารามิเตอร์ + `I_D` ที่ `0`, `V_P`, `V_P/2`, max/min พร้อมหน่วย; บันทึก PNG |
+
+ค่าเริ่มต้นของสคริปต์ (ประกาศชัด ไม่มีค่าลับ; ตรงกับ §4.1):
+
+| Flag | หน่วย | ค่าเริ่มต้น |
+|------|-------|-------------|
+| `--idss-mA` | mA | `8.0` |
+| `--vp-V` | V | `-4.0` |
+| `--curve-points` | – | `101` |
+| `--vgs-V` | V | ไม่ระบุ (ไม่ประเมินจุดเดี่ยว) |
+| `--out` | – | `outputs/transfer_model.png` |
+
+กราฟมี Title, แกน `V_GS (V)`, แกน `I_D (mA)`, Legend (curve + 3 marker) และ Grid;
+marker คือจุดที่โมเดลกำหนด: `(V_P, 0)`, `(0, I_DSS)`, `(V_P/2, I_DSS/4)`
+Exit code: `0` สำเร็จ, `2` อินพุตไม่ผ่าน (เช่น `V_P > 0`, `V_GS > 0`, `curve_points` นอกช่วง)
 
 ---
 
