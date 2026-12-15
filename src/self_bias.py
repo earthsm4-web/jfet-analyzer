@@ -32,6 +32,15 @@ CUTOFF_CURRENT_A = 1e-12
 
 VOLTAGE_TOLERANCE_V = 1e-12
 
+MARGINAL_SATURATION_MARGIN_V = 0.5
+"""Saturation margin (V) below which a marginal-saturation warning is raised.
+
+The margin is ``V_DS - (V_GS - V_P)`` at the Q-point. A design constant
+declared in docs/design.md decision D13, not a hidden value: below 0.5 V
+the Q-point still counts as saturation, but a small supply or resistor
+change can push the device into the ohmic region.
+"""
+
 MIN_VDD_V = 1.0
 """Contract minimum supply voltage (V)."""
 
@@ -215,6 +224,14 @@ def solve_q_point(circuit: SelfBiasCircuit, iterations: int = DEFAULT_ITERATIONS
         region = REGION_CUTOFF
     elif vds_q_v >= vds_required_v - VOLTAGE_TOLERANCE_V:
         region = REGION_SATURATION
+        margin_v = vds_q_v - vds_required_v
+        if margin_v < MARGINAL_SATURATION_MARGIN_V:
+            warnings.append(
+                f"WARNING: marginal saturation - V_DS margin above V_GS - V_P "
+                f"is only {margin_v:.3f} V (threshold "
+                f"{MARGINAL_SATURATION_MARGIN_V:.3f} V); a small supply or "
+                "resistor change can push the JFET into the ohmic region"
+            )
     else:
         region = REGION_OHMIC
         warnings.append(

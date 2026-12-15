@@ -97,3 +97,23 @@ def test_rd_above_contract_range_rejected():
 def test_rs_above_contract_range_rejected():
     with pytest.raises(InvalidParameterError):
         solve_q_point(_circuit(rs=1e9))
+
+
+def test_marginal_saturation_warns_but_stays_valid():
+    # V_DD = 8.3 V -> V_DSQ = 2.3 V, margin above V_GS - V_P (= 2.0 V) is
+    # only 0.3 V: still saturation, but close enough to the boundary to warn.
+    q = solve_q_point(_circuit(vdd=8.3))
+    assert q.region == "saturation"
+    assert q.model_valid is True
+    assert q.vds_q_v == pytest.approx(2.3, abs=1e-6)
+    joined = " ".join(q.warnings)
+    assert "marginal" in joined
+    assert "0.300 V" in joined
+
+
+def test_saturation_at_margin_threshold_has_no_warning():
+    # V_DD = 8.5 V -> margin exactly 0.5 V, the declared threshold -> no warn.
+    q = solve_q_point(_circuit(vdd=8.5))
+    assert q.region == "saturation"
+    assert q.model_valid is True
+    assert q.warnings == ()
