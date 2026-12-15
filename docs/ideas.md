@@ -161,5 +161,12 @@ Python CLI + matplotlib, pytest, เอกสาร CLO3) แล้วให้ 
 **Owner decision 4 — numeric tolerance (2026-12-15)**
 - **Owner chose (a): absolute `1e-9 A` on both residual and cross-check delta.**
   Consequence: pass/fail is one testable number, independent of operating-point size.
-  Still pending: invalid-input / model-limit behaviour.
+
+**Owner decision 5 — failure behaviour (2026-12-15)**
+- **Owner chose (a): split contract.** Invalid input (out-of-range, `VP >= 0`,
+  `RS <= 0`, non-finite) -> error exit 2, no result. Model-limit violation
+  (requested `VGS > 0`, or solved point fails `VDS >= VGS - VP`) -> values shown
+  flagged `model_valid = false` + WARNING, exit 3.
+- All five reviewer questions are now answered; remaining step is the solver-method
+  choice and overall design approval (no application code before that).
 
