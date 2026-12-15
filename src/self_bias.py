@@ -1,0 +1,201 @@
+"""DC self-bias Q-point for a single N-channel JFET.
+
+The Q-point is the intersection of the Shockley transfer curve with the
+self-bias line ``V_GS = -I_D * R_S``. It is solved by bisection on
+
+    f(I_D) = I_D - shockley_id(-I_D * R_S)
+
+using the cutoff-aware current from :mod:`jfet_model`, and cross-checked
+against the closed-form quadratic solution. Only roots inside the physical
+window ``V_P <= V_GS <= 0`` are accepted.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+
+from jfet_model import InvalidParameterError, JfetParams, shockley_id
+from units import a_to_ma
+
+REGION_SATURATION = "saturation"
+REGION_OHMIC = "ohmic"
+REGION_CUTOFF = "cutoff"
+
+MIN_ITERATIONS = 50
+"""Fewer bisection steps than this cannot resolve a milliamp-scale root."""
+
+DEFAULT_ITERATIONS = 200
+
+CUTOFF_CURRENT_A = 1e-12
+"""Below this drain current the device is treated as cut off."""
+
+VOLTAGE_TOLERANCE_V = 1e-12
+
+
+@dataclass(frozen=True)
+class SelfBiasCircuit:
+    """Self-bias circuit: gate grounded through R_G (I_G ~ 0), source resistor R_S.
+
+    Attributes:
+        vdd_v: Supply voltage in V.
+        rd_ohm: Drain resistor in ohm.
+        rs_ohm: Source resistor in ohm; must be > 0.
+        jfet: JFET parameters.
+    """
+
+    vdd_v: float
+    rd_ohm: float
+    rs_ohm: float
+    jfet: JfetParams
+
+    def __post_init__(self) -> None:
+        _validate_circuit(self.vdd_v, self.rd_ohm, self.rs_ohm)
+
+
+@dataclass(frozen=True)
+class QPoint:
+    """DC operating point and the evidence used to trust it."""
+
+    id_q_a: float
+    vgs_q_v: float
+    vds_q_v: float
+    vd_v: float
+    vs_v: float
+    region: str
+    model_valid: bool
+    residual_a: float
+    cross_check_delta_a: float
+    warnings: tuple[str, ...]
+
+    @property
+    def id_q_ma(self) -> float:
+        """Drain current at the Q-point in mA."""
+        return a_to_ma(self.id_q_a)
+
+
+def _validate_circuit(vdd_v: float, rd_ohm: float, rs_ohm: float) -> None:
+    for name, value in (("V_DD", vdd_v), ("R_D", rd_ohm), ("R_S", rs_ohm)):
+        if not isinstance(value, (int, float)) or not math.isfinite(value):
+            raise InvalidParameterError(f"{name} ต้องเป็นตัวเลข finite (ได้ {value!r})")
+    if vdd_v <= 0.0:
+        raise InvalidParameterError(f"V_DD ต้องมากกว่า 0 V (ได้ {vdd_v:.3f} V)")
+    if rd_ohm < 0.0:
+        raise InvalidParameterError(f"R_D ต้องไม่ติดลบ (ได้ {rd_ohm:.3f} ohm)")
+    if rs_ohm <= 0.0:
+        raise InvalidParameterError(
+            f"R_S ต้องมากกว่า 0 ohm; Self-Bias ต้องมี R_S (ได้ {rs_ohm:.3f} ohm)"
+        )
+
+
+def _bisect(objective, lo: float, hi: float, iterations: int) -> float:
+    """Bisection on a sign-changing bracket ``[lo, hi]``."""
+    f_lo = objective(lo)
+    f_hi = objective(hi)
+    if not f_lo < 0.0 < f_hi:
+        raise InvalidParameterError(
+            f"ไม่พบ sign change ในช่วงค้นหา [{lo:.6g}, {hi:.6g}] A "
+            f"(f(lo)={f_lo:.6g}, f(hi)={f_hi:.6g})"
+        )
+    for _ in range(iterations):
+        mid = 0.5 * (lo + hi)
+        if objective(mid) < 0.0:
+            lo = mid
+        else:
+            hi = mid
+    return 0.5 * (lo + hi)
+
+
+def _valid_quadratic_roots(circuit: SelfBiasCircuit) -> list[float]:
+    """Closed-form roots of the self-bias equation, filtered to physics."""
+    jfet = circuit.jfet
+    a = circuit.rs_ohm / jfet.vp_v  # negative for an N-channel JFET
+    coeff_a = jfet.idss_a * a * a
+    coeff_b = 2.0 * jfet.idss_a * a - 1.0
+    coeff_c = jfet.idss_a
+    if abs(coeff_a) < 1e-30:
+        return []
+    discriminant = coeff_b * coeff_b - 4.0 * coeff_a * coeff_c
+    if discriminant < 0.0:
+        return []
+    root = math.sqrt(discriminant)
+    candidates = [(-coeff_b + root) / (2.0 * coeff_a), (-coeff_b - root) / (2.0 * coeff_a)]
+    valid: list[float] = []
+    for current_a in candidates:
+        vgs_v = -current_a * circuit.rs_ohm
+        if 0.0 <= current_a <= jfet.idss_a and jfet.vp_v <= vgs_v <= 0.0:
+            valid.append(current_a)
+    return valid
+
+
+def solve_q_point(circuit: SelfBiasCircuit, iterations: int = DEFAULT_ITERATIONS) -> QPoint:
+    """Solve the DC self-bias operating point.
+
+    Args:
+        circuit: Supply and resistor values plus the JFET parameters.
+        iterations: Bisection steps (>= 50).
+
+    Returns:
+        A :class:`QPoint` with the currents, voltages, region label and the
+        residual / cross-check evidence.
+
+    Raises:
+        InvalidParameterError: for bad circuit values, too few iterations, or
+            when the bracket has no sign change.
+    """
+    if isinstance(iterations, bool) or not isinstance(iterations, int):
+        raise InvalidParameterError(f"iterations ต้องเป็นจำนวนเต็ม (ได้ {iterations!r})")
+    if iterations < MIN_ITERATIONS:
+        raise InvalidParameterError(
+            f"iterations ต้องไม่น้อยกว่า {MIN_ITERATIONS} (ได้ {iterations})"
+        )
+
+    jfet = circuit.jfet
+    rs = circuit.rs_ohm
+
+    def objective(current_a: float) -> float:
+        return current_a - shockley_id(-current_a * rs, jfet)
+
+    id_q_a = _bisect(objective, 0.0, jfet.idss_a, iterations)
+    vgs_q_v = -id_q_a * rs
+    vd_v = circuit.vdd_v - id_q_a * circuit.rd_ohm
+    vs_v = id_q_a * rs
+    vds_q_v = vd_v - vs_v
+
+    residual_a = id_q_a - shockley_id(vgs_q_v, jfet)
+
+    warnings: list[str] = []
+    roots = _valid_quadratic_roots(circuit)
+    if roots:
+        cross_check_delta_a = min(abs(id_q_a - root) for root in roots)
+    else:
+        cross_check_delta_a = math.nan
+        warnings.append(
+            "WARNING: closed-form cross-check หา valid root ไม่ได้; "
+            "ใช้ผลจาก bisection เท่านั้น"
+        )
+
+    vds_required_v = vgs_q_v - jfet.vp_v
+    if id_q_a < CUTOFF_CURRENT_A:
+        region = REGION_CUTOFF
+    elif vds_q_v >= vds_required_v - VOLTAGE_TOLERANCE_V:
+        region = REGION_SATURATION
+    else:
+        region = REGION_OHMIC
+        warnings.append(
+            f"WARNING: V_DS ({vds_q_v:.3f} V) < V_GS - V_P ({vds_required_v:.3f} V); "
+            "JFET อยู่ในย่าน ohmic ซึ่งแบบจำลอง Shockley ใน Lab นี้ไม่ครอบคลุม"
+        )
+
+    return QPoint(
+        id_q_a=id_q_a,
+        vgs_q_v=vgs_q_v,
+        vds_q_v=vds_q_v,
+        vd_v=vd_v,
+        vs_v=vs_v,
+        region=region,
+        model_valid=region == REGION_SATURATION,
+        residual_a=residual_a,
+        cross_check_delta_a=cross_check_delta_a,
+        warnings=tuple(warnings),
+    )
