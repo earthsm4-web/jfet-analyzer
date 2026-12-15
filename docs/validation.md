@@ -1,0 +1,71 @@
+# Lab 5 — Validation Evidence
+
+> ทุกค่าในคอลัมน์ **Observed** คัดลอกมาจากการรันโปรแกรมจริงบนเครื่องนี้ (ไม่ใช่ค่าคาดหมาย)
+> วันที่รัน: 2026-12-15 · Python 3.12.7 · matplotlib 3.11.2 · pytest 9.2.0
+
+## 1. สภาพแวดล้อมและคำสั่งที่ใช้
+
+```powershell
+.\.venv\Scripts\python -m pytest -q
+.\.venv\Scripts\python src\cli.py --idss-mA 8 --vp-V -4 --vdd-V 15 --rd-kohm 2 --rs-kohm 1 --save-plot
+```
+
+ผลรวมของชุดทดสอบ: **46 passed** (`tests/test_units.py`, `test_jfet_model.py`, `test_self_bias.py`,
+`test_plots.py`, `test_cli.py`)
+
+## 2. ตารางผลตรวจ J1–J6
+
+| Case | Input / เงื่อนไข | Expected (ที่มา) | Observed (รันจริง) | ผล |
+|------|------------------|------------------|--------------------|-----|
+| J1 | `I_DSS = 8 mA`, `V_P = −4 V`, `V_GS = 0 V` | `I_D = I_DSS = 8.000 mA` (Shockley ที่ `V_GS = 0`) | `I_D at V_GS = 0.000 V : 8.000 mA` (exit 0) | **PASS** |
+| J2 | ค่าเดิม, `V_GS = V_P = −4 V` | `I_D = 0.000 mA` (cutoff branch) | `I_D at V_GS = -4.000 V : 0.000 mA` (exit 0) | **PASS** |
+| J3 | ค่าเดิม, `V_GS = −2 V` | `I_D = 8·(1 − 0.5)² = 2.000 mA` | `I_D at V_GS = -2.000 V : 2.000 mA` | **PASS** |
+| J4 | `V_DD = 15 V`, `R_D = 2 kΩ`, `R_S = 1 kΩ`, `I_DSS = 8 mA`, `V_P = −4 V` | `I_DQ = 2.000 mA`, `V_GSQ = −2.000 V`, `V_DSQ = 9.000 V`, region `saturation` | `I_DQ 2.000 mA`, `V_GSQ -2.000 V`, `V_DSQ 9.000 V`, `V_D 11.000 V`, `V_S 2.000 V`, `Region saturation`, residual `0.0e+00 A`, cross-check delta `0.0e+00 A` (exit 0) | **PASS** |
+| J5 | เปลี่ยนเฉพาะ `V_DD = 6 V` จาก J4 | `V_DSQ = 0.000 V`; เงื่อนไข `V_DS ≥ V_GS − V_P` เป็นเท็จ → ต้องมี Warning | `V_DSQ 0.000 V`, `Region ohmic`, `Saturation ... -> FAIL`, `WARNING: V_DS (0.000 V) < V_GS - V_P (2.000 V); the JFET is in the ohmic region, which the Shockley model in this lab does not cover` (exit 3) | **PASS** |
+| J6 | `V_P = +1 V` | ปฏิเสธอินพุต พร้อมข้อความ ไม่มี traceback | `ERROR: V_P must be negative and within [-20, -0.1] V (got 1.000 V); ...` (exit 2, ไม่มี `Traceback`) | **PASS** |
+
+## 3. การคำนวณมือที่ใช้เป็นค่าอ้างอิง
+
+### 3.1 Transfer (J3) — แทนค่าในสมการ Shockley
+
+```
+I_D = I_DSS · (1 − V_GS / V_P)²
+    = 8 mA · (1 − (−2 V)/(−4 V))²
+    = 8 mA · (1 − 0.5)²
+    = 8 mA · 0.25
+    = 2.000 mA
+```
+
+### 3.2 Self-Bias (J4) — เลือกรากที่ถูกต้อง
+
+ให้ `x = I_D · R_S / |V_P| = I_D · 250` (เมื่อ `I_D` เป็น mA) สมการ `I_D = I_DSS(1 − V_GS/V_P)²`
+โดย `V_GS = −I_D·R_S` เขียนใหม่ได้
+
+```
+2x² − 5x + 2 = 0   →   x = 2  หรือ  x = 0.5
+```
+
+| ราก | `I_D` | `V_GS = −I_D·R_S` | อยู่ในช่วง `V_P ≤ V_GS ≤ 0`? |
+|-----|-------|-------------------|------------------------------|
+| `x = 2` | 8.000 mA | −8.000 V | **ไม่** (ต่ำกว่า `V_P = −4 V`) → ทิ้ง |
+| `x = 0.5` | 2.000 mA | −2.000 V | ใช่ → คำตอบ |
+
+ตรวจต่อ: `V_DS = V_DD − I_D(R_D + R_S) = 15 − 2 mA × 3 kΩ = 9.000 V`
+และ `V_DS ≥ V_GS − V_P` → `9.000 ≥ 2.000` ผ่าน (saturation)
+
+> ราก `x = 2` คือรากปลอมที่โปรแกรมต้องไม่คืนค่า — มี unit test
+> `test_spurious_quadratic_root_is_not_returned` คุมไว้โดยตรง
+
+## 4. หลักฐานประกอบ
+
+| หลักฐาน | ที่อยู่ |
+|----------|---------|
+| stdout/JSON ของทุกกรณี | `.superpowers/sdd/.../runs.txt` (local, ไม่ commit) |
+| กราฟจากข้อมูลจริง | `outputs/transfer_curve.png` |
+| ชุดทดสอบ | `tests/` (46 tests) |
+
+## 5. ข้อจำกัดที่ยังคงอยู่
+
+- ค่าทั้งหมดเป็นผลของแบบจำลองอุดมคติ (ไม่มี Early effect, อุณหภูมิคงที่, `I_G = 0`) — ไม่ใช่ข้อมูลวัดจากอุปกรณ์จริง
+- กรณี `V_DS < V_GS − V_P` โปรแกรมรายงาน `ohmic` + Warning และ **ไม่** ให้ค่าที่ถือว่าเชื่อถือได้ (ตาม J5)
+- ไม่มีการทดสอบกับ JFET datasheet จริงในLab นี้ เพราะไม่ได้กำหนดรหัสอุปกรณ์

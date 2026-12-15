@@ -1,0 +1,114 @@
+# N-channel JFET Analyzer (ENG29 2121 · Lab 05)
+
+โปรแกรม Python สำหรับวิเคราะห์ **DC Transfer Characteristic** และหา **Q-point ของวงจร Self-Bias**
+ของ N-channel JFET หนึ่งตัวตามแบบจำลอง Shockley พร้อมตรวจสอบคำตอบ (residual, cross-check,
+operating region) และวาดกราฟที่มีหน่วยกำกับ
+
+โครงงานนี้เป็นงานเดี่ยวของ Lab 05 และสร้างใหม่แยกจาก BJT Simulator (Lab 2–4) โดยไม่มีการนำโค้ดเดิมมาใช้
+
+## Features
+
+- Transfer Curve `I_D(V_GS)` ตั้งแต่ `V_GS = V_P` ถึง `0 V`
+- Self-Bias Q-point (`I_DQ`, `V_GSQ`, `V_DSQ`, `V_D`, `V_S`) ด้วยวิธี Bisection
+- ตรวจสอบคำตอบด้วย residual, ผลต่างกับ closed-form quadratic และเงื่อนไข `V_DS ≥ V_GS − V_P`
+- Warning + exit code เมื่อแบบจำลองไม่ครอบคลุม (ohmic / `V_GS > 0`)
+- CLI (`--json` ได้) และกราฟ PNG
+
+## ติดตั้ง
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python -m pip install -r requirements.txt
+```
+
+ต้องใช้ Python 3.12 ขึ้นไป (พัฒนาและทดสอบบน 3.12.7)
+
+## รัน
+
+```powershell
+.\.venv\Scripts\python src\cli.py --idss-mA 8 --vp-V -4 --vdd-V 15 --rd-kohm 2 --rs-kohm 1
+```
+
+| Flag | หน่วย | ความหมาย | ค่าเริ่มต้น |
+|------|-------|----------|-------------|
+| `--idss-mA` | mA | `I_DSS` (ต้อง > 0, ≤ 100) | `8.0` |
+| `--vp-V` | V | `V_P = V_GS(off)` (ต้องติดลบ, −20…−0.1) | `-4.0` |
+| `--vdd-V` | V | `V_DD` (ต้อง > 0) | `15.0` |
+| `--rd-kohm` | kΩ | `R_D` (≥ 0) | `2.0` |
+| `--rs-kohm` | kΩ | `R_S` (ต้อง > 0) | `1.0` |
+| `--curve-points` | – | จำนวนจุดของ Transfer Curve (11…1001) | `101` |
+| `--vgs-V` | V | ประเมิน `I_D` ที่ `V_GS` ที่กำหนด (ไม่บังคับ) | – |
+| `--json` | – | แสดงผลเป็น JSON | ปิด |
+| `--save-plot` | – | บันทึก `outputs/transfer_curve.png` | ปิด |
+
+### ตัวอย่างผลรันจริง (J4)
+
+```
+JFET Self-Bias Analysis
+  Model        : N-channel JFET, Shockley square-law (lambda = 0)
+  I_DSS        : 8.000 mA
+  V_P          : -4.000 V
+  V_DD         : 15.000 V
+  R_D          : 2.000 kOhm
+  R_S          : 1.000 kOhm
+
+Q-POINT
+  I_DQ         : 2.000 mA
+  V_GSQ        : -2.000 V
+  V_DSQ        : 9.000 V
+  V_D          : 11.000 V
+  V_S          : 2.000 V
+
+VERIFICATION
+  Region       : saturation
+  Saturation   : V_DS (9.000 V) >= V_GS - V_P (2.000 V)  -> PASS
+  Residual     : 0.0e+00 A  (limit 1e-09 A)  -> PASS
+  Cross-check  : bisection vs quadratic delta = 0.0e+00 A  -> PASS
+Plot saved   : outputs\transfer_curve.png
+```
+
+### Exit codes
+
+| Code | ความหมาย |
+|------|----------|
+| `0` | สำเร็จ และ Q-point อยู่ในย่าน saturation |
+| `2` | อินพุตไม่ถูกต้อง หรือ `V_GS` ที่ขออยู่นอกขอบเขตแบบจำลอง |
+| `3` | แก้สมการได้แต่ผลไม่อยู่ในย่าน saturation (ohmic) → มี Warning |
+
+ตัวอย่างกรณีที่แบบจำลองไม่ครอบคลุม (`--vdd-V 6`):
+
+```
+  Saturation   : V_DS (0.000 V) >= V_GS - V_P (2.000 V)  -> FAIL
+WARNING: V_DS (0.000 V) < V_GS - V_P (2.000 V); the JFET is in the ohmic region, which the Shockley model in this lab does not cover
+```
+
+## การทดสอบ
+
+```powershell
+.\.venv\Scripts\python -m pytest -q
+```
+
+ผลจริงล่าสุด: **46 passed** (units, model, solver, plot, CLI)
+
+## โครงสร้าง
+
+```
+src/units.py        แปลงหน่วยที่ขอบ (mA ↔ A, kΩ ↔ Ω)
+src/jfet_model.py   Shockley model, cutoff, model-limit, transfer curve
+src/self_bias.py    bisection solver, quadratic cross-check, region/residual
+src/plots.py        transfer curve + load line + Q marker (PNG)
+src/cli.py          CLI, JSON, exit codes
+tests/              pytest ตาม Acceptance Criteria
+docs/ideas.md       ไอเดียก่อนใช้ AI + ผล review
+docs/design.md      requirements, I/O contract, architecture
+docs/validation.md  ผลตรวจ J1–J6 จากรันจริง
+outputs/            กราฟที่สร้างจากการรันจริง
+```
+
+## แบบจำลองและข้อจำกัด
+
+- `I_D = I_DSS (1 − V_GS/V_P)²` ในย่าน `V_P ≤ V_GS ≤ 0`; `V_GS ≤ V_P` → `I_D = 0`; `V_GS > 0` → error
+- ไม่มี channel-length modulation (Early effect), อุณหภูมิคงที่, `I_G ≈ 0`, ไม่มี breakdown
+- ไม่จำลองย่าน ohmic: ถ้า `V_DS < V_GS − V_P` โปรแกรมจะเตือนและไม่ถือว่าเป็น Q-point ที่เชื่อถือได้
+- `V_P` ใช้สัญลักษณ์ `V_GS(off)` (ค่าติดลบ) ไม่ใช่ค่าขนาดบวก
+- ตัวเลขทั้งหมดเป็นผลของแบบจำลองอุดมคติ ไม่ใช่ข้อมูลวัดจากอุปกรณ์จริง
