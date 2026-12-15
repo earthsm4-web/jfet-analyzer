@@ -109,3 +109,41 @@ Python CLI + matplotlib, pytest, เอกสาร CLO3) แล้วให้ 
 เพราะสองข้อนี้กำหนดว่าผลลัพธ์ "ถูก" หมายถึงอะไร หากไม่นิยามก่อนเขียนโค้ด
 จะไม่สามารถเขียน Acceptance Criteria ที่ตรวจได้จริง และการตรวจสอบจะกลายเป็นการเถียงกันเรื่องตัวเลข
 
+---
+
+### 2.2 Reviewer pass (brainstorming) — pending owner answers
+
+> Reviewer note: the pasted *Before AI* content in the review request was still the
+> placeholder `[วางเนื้อหา Before AI ของคุณที่นี่]`, and §1 above is likewise unfilled.
+> So there is no owner statement to review yet; the findings below review only the
+> scope lines supplied with the request (topic, `VP = VGS(off) < 0`, CLI/Jupyter/simple
+> plot, 3-hour limit). Nothing in §1 was changed.
+
+**Clear already**
+- Device/model: N-channel JFET, Shockley square law, DC transfer + self-bias only.
+- Sign convention: `VP < 0`; model window `VP <= VGS <= 0`.
+
+**Model-validity constraints that must be explicit before coding**
+- Cutoff: `VGS <= VP` → `ID = 0` (do not extrapolate the square law below pinch-off).
+- `VGS > 0`: outside this lab's model — must warn/error, never silently return a current.
+- Saturation check: `VDS >= VGS - VP` must be tested at the Q-point; if violated the
+  Shockley result is not a trustworthy Q-point (warning + invalid status required).
+- Spurious-root risk: the self-bias quadratic can have a second root with `VGS < VP`;
+  a solver must prove which root it returns.
+
+**Missing / ambiguous (must be defined before design sign-off)**
+- Parameter source and ranges for `IDSS`, `VP`, `VDD`, `RD`, `RS` (part number? lab values? user-entered?).
+- Input/output units and the single conversion point (mA/kOhm at the boundary vs SI internally).
+- Numeric acceptance tolerance (absolute A vs relative) for residual / cross-check.
+- Exact behaviour on invalid input vs model-limit violation (stop? warn and continue? exit code?).
+- Deliverable shape within 3 hours: CLI only, CLI+PNG, or notebook — "and/or" is not a spec.
+
+**Scope risks to lock out for a 3-hour session**
+- Ohmic-region model, temperature dependence, `lambda`/Early effect, gate current, breakdown.
+- Datasheet parsing / curve fitting; P-channel, multi-device, AC/transient; web/GUI/ngspice.
+
+**One question for the owner (pending — no design approved yet)**
+- Where do `IDSS` and `VP` come from: (a) fixed lab defaults (8 mA, -4 V),
+  (b) user-entered at run time with those as declared defaults, or
+  (c) a named datasheet device? Reviewer recommendation: (b) — testable, no parsing scope.
+
